@@ -389,6 +389,7 @@ def deterministic_decision_record(
     thresholds = proof.get("thresholds") or {}
     teacher_threshold = _clamp01(thresholds.get("teacher_review"), DEFAULT_TEACHER_REVIEW_THRESHOLD)
     evidence_ids = evidence_ids_for_decision(decision)
+    evidence = evidence_items_for_prompt(decision)
     teaching_risk = decision.get("teaching_risk") or {}
     required_review = bool(teaching_risk.get("requires_teacher_review"))
     required_review = required_review or confidence < teacher_threshold or not evidence_ids
@@ -407,14 +408,21 @@ def deterministic_decision_record(
         "confidence": confidence,
         "verdict": verdict,
         "required_teacher_review": required_review,
+        "evidence": evidence,
         "evidence_ids": evidence_ids,
+        "model_status": model_status
+        or {
+            "status": status,
+            "provider": PROVIDER,
+            "capability": "judge",
+            "model": model,
+        },
         "deterministic_fallback": True,
         "action": action,
         "result_node_id": decision.get("resultNodeId"),
         "checks": checks,
+        "contract": "pointpoint.decision_judge.v2",
     }
-    if model_status:
-        record["model_status"] = model_status
     if error:
         record["error"] = error
     return record
@@ -422,7 +430,7 @@ def deterministic_decision_record(
 
 JUDGE_SYSTEM_PROMPT = (
     "You are PointPoint's decision judge. Return JSON only with keys: "
-    "verdict, confidence, required_teacher_review, evidence_ids, rationale. "
+    "verdict, confidence, required_teacher_review, evidence, evidence_ids, rationale. "
     "Use only the provided decision and evidence. Do not make clinical advice."
 )
 
@@ -461,6 +469,9 @@ def judge_decision_with_model(
     if not isinstance(evidence_ids, list):
         evidence_ids = fallback["evidence_ids"]
     required_review = parsed.get("required_teacher_review", fallback["required_teacher_review"])
+    parsed_evidence = parsed.get("evidence")
+    if not isinstance(parsed_evidence, list):
+        parsed_evidence = fallback["evidence"]
     return {
         "decision_id": decision.get("id"),
         "status": "succeeded",
@@ -468,9 +479,12 @@ def judge_decision_with_model(
         "confidence": _clamp01(parsed.get("confidence"), fallback["confidence"]),
         "verdict": str(parsed.get("verdict") or fallback["verdict"]),
         "required_teacher_review": bool(required_review),
+        "evidence": [item for item in parsed_evidence if isinstance(item, dict)][:8],
         "evidence_ids": [str(item) for item in evidence_ids if item],
+        "model_status": {**model_status, "status": "succeeded", "model": result["model"]},
         "deterministic_fallback": False,
         "action": decision.get("action") or decision.get("type"),
         "result_node_id": decision.get("resultNodeId"),
         "rationale": _truncate(parsed.get("rationale"), 800),
+        "contract": "pointpoint.decision_judge.v2",
     }

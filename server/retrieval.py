@@ -7,10 +7,21 @@ import math
 import re
 import sqlite3
 from collections import Counter, defaultdict
+from hashlib import sha1
 from pathlib import Path
 from typing import Any
 
 
+CHUNK_CONTRACT = {
+    "schema_version": "pointpoint.rag.chunk.v2",
+    "unit": "source_chunk_or_atomic_knowledge_point",
+    "target_chars": "500-800",
+    "target_overlap_chars": "50-100",
+    "citation_fields": ["book_title", "chapter", "page", "chunk_id", "excerpt"],
+    "privacy": "short_excerpt_only_no_pdf_or_full_text",
+}
+LOCAL_VECTOR_MODEL = "pointpoint-local-hashed-ngram-v1"
+LOCAL_VECTOR_DIMS = 128
 ASCII_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z0-9_+-]{1,}")
 CJK_RUN_RE = re.compile(r"[\u4e00-\u9fff]{2,}")
 CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]+")
@@ -55,6 +66,19 @@ def query_terms(text: str, limit: int = 36) -> list[str]:
         if len(output) >= limit:
             break
     return output
+
+
+def local_semantic_vector(text: str, dims: int = LOCAL_VECTOR_DIMS) -> list[float]:
+    """Build a deterministic token-hash vector for offline semantic recall."""
+
+    vector = [0.0] * dims
+    for term, count in Counter(query_terms(text, limit=240)).items():
+        digest = sha1(term.encode("utf-8", "ignore")).digest()
+        index = int.from_bytes(digest[:4], "big") % dims
+        sign = 1.0 if digest[4] % 2 == 0 else -1.0
+        vector[index] += sign * (1.0 + math.log1p(count))
+    norm = math.sqrt(sum(value * value for value in vector)) or 1.0
+    return [value / norm for value in vector]
 
 
 def normalize_book_title(book: str) -> str:
@@ -132,6 +156,24 @@ def is_low_value_evidence(item: dict[str, Any], question: str) -> bool:
     return False
 
 
+def estimate_noise(text: str, page: int, chapter: str) -> tuple[str, float, str]:
+    """Classify chunk quality without storing private text externally."""
+
+    normalized = clean_text(text)
+    reasons: list[str] = []
+    if LOW_VALUE_EVIDENCE_RE.search(normalized):
+        reasons.append("publisher_or_front_matter_terms")
+    if DOT_LEADER_RE.search(normalized):
+        reasons.append("toc_dot_leaders")
+    if page <= 18 and EDITORIAL_FRONT_MATTER_RE.search(normalized):
+        reasons.append("editorial_front_matter")
+    if page <= 5 and not clean_text(chapter):
+        reasons.append("early_page_without_chapter")
+    score = min(1.0, (0.28 * len(reasons)) + (0.22 if page <= 8 else 0.0))
+    content_type = "front_matter" if score >= 0.5 else "body"
+    return content_type, round(score, 3), ",".join(reasons)
+
+
 def payload_documents(payload: dict[str, Any], max_atomic: int = 2000) -> list[dict[str, Any]]:
     """Load compact payload evidence for fallback retrieval."""
 
@@ -139,16 +181,19 @@ def payload_documents(payload: dict[str, Any], max_atomic: int = 2000) -> list[d
     for chunk in payload.get("chunks", []):
         excerpt = clean_text(chunk.get("excerpt") or chunk.get("text") or "")
         book = normalize_book_title(chunk.get("bookTitle") or chunk.get("book") or chunk.get("book_title") or "")
+        chapter = clean_text(chunk.get("chapter") or "")
+        page = int(chunk.get("page") or 0)
         text = " ".join(
             [
                 book,
-                clean_text(chunk.get("chapter") or ""),
+                chapter,
                 excerpt,
                 " ".join(clean_text(item) for item in chunk.get("keywords", [])),
             ]
         ).strip()
         if not text:
             continue
+        content_type, noise_score, front_matter_reason = estimate_noise(text, page, chapter)
         docs.append(
             {
                 "id": str(chunk.get("id") or f"chunk-{len(docs) + 1}"),
@@ -156,12 +201,17 @@ def payload_documents(payload: dict[str, Any], max_atomic: int = 2000) -> list[d
                 "source_chunk_id": str(chunk.get("id") or f"chunk-{len(docs) + 1}"),
                 "source_type": "chunk",
                 "book_title": book,
-                "chapter": clean_text(chunk.get("chapter") or ""),
-                "page": int(chunk.get("page") or 0),
+                "chapter": chapter,
+                "page": page,
                 "excerpt": excerpt,
                 "keywords": [clean_text(item) for item in chunk.get("keywords", []) if clean_text(item)],
                 "aliases": [],
                 "text": text,
+                "content_type": content_type,
+                "noise_score": noise_score,
+                "front_matter_reason": front_matter_reason,
+                "char_count": len(excerpt),
+                "token_count": len(query_terms(text, limit=10000)),
             }
         )
 
@@ -184,6 +234,11 @@ def payload_documents(payload: dict[str, Any], max_atomic: int = 2000) -> list[d
                 "keywords": [],
                 "aliases": [],
                 "text": text,
+                "content_type": "atomic_knowledge_point",
+                "noise_score": 0.0,
+                "front_matter_reason": "",
+                "char_count": len(excerpt),
+                "token_count": len(query_terms(text, limit=10000)),
             }
         )
     return docs
@@ -232,20 +287,29 @@ def fts_match_query(terms: list[str]) -> str:
 def sqlite_row_to_item(row: sqlite3.Row, reason: str) -> dict[str, Any]:
     keywords = json.loads(row["keywords_json"] or "[]")
     aliases = json.loads(row["aliases_json"] or "[]")
+    text = row["text"]
+    page = int(row["page"] or 0)
+    chapter = row["chapter"]
+    content_type, noise_score, front_matter_reason = estimate_noise(text, page, chapter)
     return {
         "id": row["id"],
         "chunk_id": row["id"],
         "source_chunk_id": row["id"],
         "source_type": "chunk",
         "book_title": row["book"],
-        "chapter": row["chapter"],
-        "page": int(row["page"] or 0),
+        "chapter": chapter,
+        "page": page,
         "excerpt": row["excerpt"],
         "keywords": keywords,
         "aliases": aliases,
-        "text": row["text"],
+        "text": text,
         "score": float(row["score"]),
         "reason": reason,
+        "content_type": row["content_type"] if "content_type" in row.keys() else content_type,
+        "noise_score": float(row["noise_score"]) if "noise_score" in row.keys() else noise_score,
+        "front_matter_reason": row["front_matter_reason"] if "front_matter_reason" in row.keys() else front_matter_reason,
+        "char_count": int(row["char_count"]) if "char_count" in row.keys() else len(text),
+        "token_count": int(row["token_count"]) if "token_count" in row.keys() else len(query_terms(text, limit=10000)),
     }
 
 
@@ -316,6 +380,87 @@ def dot_similarity(left: list[float], right: list[float]) -> float:
     if len(left) != len(right):
         return 0.0
     return sum(a * b for a, b in zip(left, right))
+
+
+def sqlite_all_documents(index_path: Path | None, allowed_books: set[str], limit: int = 50000) -> list[dict[str, Any]]:
+    if not index_path or not index_path.exists():
+        return []
+    conn = sqlite3.connect(index_path)
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = conn.execute(
+            """
+            SELECT
+              id,
+              book,
+              chapter,
+              page,
+              excerpt,
+              text,
+              keywords_json,
+              aliases_json,
+              0.0 AS score
+            FROM chunks
+            ORDER BY book, page, chunk_index, id
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+        return [
+            item
+            for row in rows
+            if within_allowed_books((item := sqlite_row_to_item(row, "local_semantic_vector")), allowed_books)
+        ]
+    except sqlite3.Error:
+        return []
+    finally:
+        conn.close()
+
+
+def local_semantic_retrieve(
+    index_path: Path | None,
+    payload: dict[str, Any],
+    question: str,
+    top_k: int,
+    allowed_books: set[str],
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Offline semantic retrieval using deterministic hashed n-gram vectors."""
+
+    documents = sqlite_all_documents(index_path, allowed_books) or [
+        item for item in payload_documents(payload) if within_allowed_books(item, allowed_books)
+    ]
+    query_vector = local_semantic_vector(question)
+    hits: list[dict[str, Any]] = []
+    for document in documents:
+        text = " ".join(
+            [
+                document.get("book_title", ""),
+                document.get("chapter", ""),
+                " ".join(document.get("keywords", [])[:10]),
+                document.get("excerpt", ""),
+                document.get("text", ""),
+            ]
+        )
+        score = dot_similarity(query_vector, local_semantic_vector(text))
+        if score <= 0:
+            continue
+        item = dict(document)
+        item["score"] = round(score, 6)
+        item["reason"] = "local_semantic_vector"
+        hits.append(item)
+    hits.sort(key=lambda item: (-item["score"], item["book_title"], item["page"], item["chunk_id"]))
+    limit = max(top_k * 16, 80)
+    hits = hits[:limit]
+    for rank, item in enumerate(hits, start=1):
+        item["source_rank"] = rank
+    return hits, {
+        "status": "succeeded",
+        "provider": "local",
+        "model": LOCAL_VECTOR_MODEL,
+        "dims": LOCAL_VECTOR_DIMS,
+        "documents": len(documents),
+        "returned": len(hits),
+    }
 
 
 def embedding_inventory(conn: sqlite3.Connection) -> dict[str, Any]:
@@ -681,6 +826,13 @@ def retrieve_evidence(
     content_question = expand_domain_query(stripped_question)
     index_hits = sqlite_retrieve(index_path, content_question, requested, allowed_books) if index_path else []
     embedding_hits, embedding_status = dense_embedding_retrieve(index_path, content_question, requested, allowed_books)
+    local_semantic_hits, local_semantic_status = local_semantic_retrieve(
+        index_path,
+        payload,
+        content_question,
+        requested,
+        allowed_books,
+    )
     alias_exact, alias_token = alias_retrieve(index_path, alias_path, payload, content_question, requested, allowed_books)
     payload_hits = [
         item
@@ -694,6 +846,7 @@ def retrieve_evidence(
                 ("alias_exact", alias_exact, 1.25),
                 ("dense_embedding", embedding_hits, 1.08),
                 ("sqlite_fts_bm25", index_hits, 1.0),
+                ("local_semantic_vector", local_semantic_hits, 0.82),
                 ("alias_token", alias_token, 0.72),
                 ("payload_lexical", payload_hits, 0.55),
             ]
@@ -710,8 +863,12 @@ def retrieve_evidence(
         "retriever": (
             "sqlite_fts5_bm25_alias_dense_rrf"
             if index_hits and embedding_hits
+            else "sqlite_fts5_bm25_alias_local_semantic_rrf"
+            if index_hits and local_semantic_hits
             else "sqlite_fts5_bm25_alias_rrf"
             if index_hits
+            else "payload_alias_local_semantic_fallback"
+            if local_semantic_hits
             else "payload_alias_lexical_fallback"
         ),
         "index_path": str(index_path) if index_path and index_path.exists() else None,
@@ -722,11 +879,14 @@ def retrieve_evidence(
         "sources": {
             "sqlite_fts_bm25": len(index_hits),
             "dense_embedding": len(embedding_hits),
+            "local_semantic_vector": len(local_semantic_hits),
             "alias_exact": len(alias_exact),
             "alias_token": len(alias_token),
             "payload_lexical": len(payload_hits),
         },
         "embedding": embedding_status,
+        "local_semantic": local_semantic_status,
+        "chunk_contract": CHUNK_CONTRACT,
         "fusion": "reciprocal_rank_fusion",
         "diversity": "book_page_penalty",
         "top_k": requested,

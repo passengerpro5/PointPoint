@@ -25,10 +25,19 @@ DEFAULT_ALIAS_OUT = ROOT_DIR / "data" / "retrieval_aliases.json"
 DEFAULT_EMBEDDING_BATCH_SIZE = int(os.getenv("POINTPOINT_EMBEDDING_BATCH_SIZE", "24") or "24")
 DEFAULT_EMBEDDING_TEXT_CHARS = int(os.getenv("POINTPOINT_EMBEDDING_TEXT_CHARS", "1200") or "1200")
 DEFAULT_EMBEDDING_DIMENSIONS = int(os.getenv("POINTPOINT_EMBEDDING_DIMENSIONS", "0") or "0")
+DEFAULT_AUTO_EMBEDDINGS = os.getenv("POINTPOINT_EMBEDDING_ENABLED", "").strip().lower() in {"1", "true", "yes", "on"}
 
 ASCII_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z0-9_+-]{1,}")
 CJK_RUN_RE = re.compile(r"[\u4e00-\u9fff]{2,}")
 CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]+")
+LOW_VALUE_EVIDENCE_RE = re.compile(
+    r"(ISBN|标准书号|出版发行|购书热线|定价|版权所有|责任编辑|责任校对|印刷|版次|印次|"
+    r"主\s*编|副主编|编\s*者|人民卫生出版社|E\s*-\s*mail|前言|目录)"
+)
+DOT_LEADER_RE = re.compile(r"(\.{4,}|…{2,})")
+EDITORIAL_FRONT_MATTER_RE = re.compile(
+    r"(人体\s*解剖学名词|科学技术名词审定|计量单位|插图仍|套色线条图|规划教材|修订说明|课程思政)"
+)
 
 CJK_STOPWORDS = {
     "可以",
@@ -106,6 +115,26 @@ def top_keywords(text: str, limit: int = 18) -> list[str]:
     return [token for token, _ in counts.most_common(limit)]
 
 
+def classify_chunk(text: str, *, page: int, chapter: str) -> dict[str, Any]:
+    reasons: list[str] = []
+    if LOW_VALUE_EVIDENCE_RE.search(text):
+        reasons.append("publisher_or_front_matter_terms")
+    if DOT_LEADER_RE.search(text):
+        reasons.append("toc_dot_leaders")
+    if page <= 18 and EDITORIAL_FRONT_MATTER_RE.search(text):
+        reasons.append("editorial_front_matter")
+    if page <= 5 and not chapter:
+        reasons.append("early_page_without_chapter")
+    noise_score = min(1.0, (0.28 * len(reasons)) + (0.22 if page <= 8 else 0.0))
+    return {
+        "content_type": "front_matter" if noise_score >= 0.5 else "body",
+        "noise_score": round(noise_score, 3),
+        "front_matter_reason": ",".join(reasons),
+        "char_count": len(text),
+        "token_count": len(search_tokens(text)),
+    }
+
+
 def chapter_hint(text: str) -> str:
     for pattern in (
         r"第[一二三四五六七八九十百\d]+[章节篇][^\s。；，]{0,24}",
@@ -127,6 +156,7 @@ def chunk_record(raw: dict[str, Any]) -> dict[str, Any]:
     aliases = list(dict.fromkeys([book, book.replace(" ", ""), chapter, *keywords]))
     aliases = [alias for alias in aliases if alias and len(alias) >= 2]
     excerpt = text[:360]
+    quality = classify_chunk(text, page=page, chapter=chapter)
     return {
         "id": str(raw.get("id") or f"{book}-{page}-{chunk_index}"),
         "book": book,
@@ -137,6 +167,7 @@ def chunk_record(raw: dict[str, Any]) -> dict[str, Any]:
         "excerpt": excerpt,
         "keywords": keywords,
         "aliases": aliases[:32],
+        **quality,
     }
 
 
@@ -203,7 +234,12 @@ def create_schema(conn: sqlite3.Connection) -> None:
           excerpt TEXT NOT NULL,
           text TEXT NOT NULL,
           keywords_json TEXT NOT NULL,
-          aliases_json TEXT NOT NULL
+          aliases_json TEXT NOT NULL,
+          content_type TEXT NOT NULL DEFAULT 'body',
+          noise_score REAL NOT NULL DEFAULT 0,
+          front_matter_reason TEXT NOT NULL DEFAULT '',
+          char_count INTEGER NOT NULL DEFAULT 0,
+          token_count INTEGER NOT NULL DEFAULT 0
         );
 
         CREATE TABLE alias_map(
@@ -247,6 +283,10 @@ def index_records(conn: sqlite3.Connection, records: list[dict[str, Any]], sourc
             "INSERT INTO meta(key, value) VALUES (?, ?)",
             [
                 ("schema_version", "2"),
+                ("chunk_contract_schema", "pointpoint.rag.chunk.v2"),
+                ("chunk_contract_unit", "source_chunk_or_atomic_knowledge_point"),
+                ("chunk_contract_target_chars", "500-800"),
+                ("chunk_contract_target_overlap_chars", "50-100"),
                 ("created_at", utc_now()),
                 ("source_path", str(source_path)),
                 ("chunk_count", str(len(records))),
@@ -255,8 +295,11 @@ def index_records(conn: sqlite3.Connection, records: list[dict[str, Any]], sourc
         for record in records:
             cursor = conn.execute(
                 """
-                INSERT INTO chunks(id, book, chapter, page, chunk_index, excerpt, text, keywords_json, aliases_json)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO chunks(
+                  id, book, chapter, page, chunk_index, excerpt, text, keywords_json, aliases_json,
+                  content_type, noise_score, front_matter_reason, char_count, token_count
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     record["id"],
@@ -268,6 +311,11 @@ def index_records(conn: sqlite3.Connection, records: list[dict[str, Any]], sourc
                     record["text"],
                     json.dumps(record["keywords"], ensure_ascii=False),
                     json.dumps(record["aliases"], ensure_ascii=False),
+                    record["content_type"],
+                    record["noise_score"],
+                    record["front_matter_reason"],
+                    record["char_count"],
+                    record["token_count"],
                 ),
             )
             rowid = cursor.lastrowid
@@ -284,7 +332,8 @@ def index_records(conn: sqlite3.Connection, records: list[dict[str, Any]], sourc
                     (alias, record["id"], record["book"], record["page"], weight),
                 )
             text_tokens = " ".join(search_tokens(record["text"]))
-            alias_tokens = " ".join(search_tokens(" ".join(record["aliases"])))
+            aliases_for_fts = [alias for alias in record["aliases"] if alias != record["book"]]
+            alias_tokens = " ".join(search_tokens(" ".join(aliases_for_fts)))
             conn.execute(
                 "INSERT INTO chunk_fts(rowid, chunk_id, book, chapter, text, aliases) VALUES (?, ?, ?, ?, ?, ?)",
                 (rowid, record["id"], record["book"], record["chapter"], text_tokens, alias_tokens),
@@ -475,14 +524,14 @@ def build_retrieval_index(
         conn.close()
 
 
-def smoke_query(conn: sqlite3.Connection, query: str) -> list[tuple[str, str, int, float]]:
+def smoke_query(conn: sqlite3.Connection, query: str) -> list[tuple[str, str, int, str, float, float]]:
     terms = search_tokens(query)[:16]
     if not terms:
         return []
     match = " OR ".join(f'"{term.replace(chr(34), chr(34) + chr(34))}"' for term in terms)
     rows = conn.execute(
         """
-        SELECT c.id, c.book, c.page, bm25(chunk_fts, 1.3, 1.0, 2.0, 2.4) AS bm25_score
+        SELECT c.id, c.book, c.page, c.content_type, c.noise_score, bm25(chunk_fts, 1.3, 1.0, 2.0, 2.4) AS bm25_score
         FROM chunk_fts
         JOIN chunks c ON c.rowid = chunk_fts.rowid
         WHERE chunk_fts MATCH ?
@@ -491,7 +540,7 @@ def smoke_query(conn: sqlite3.Connection, query: str) -> list[tuple[str, str, in
         """,
         (match,),
     ).fetchall()
-    return [(row[0], row[1], int(row[2]), float(row[3])) for row in rows]
+    return [(row[0], row[1], int(row[2]), row[3], float(row[4]), float(row[5])) for row in rows]
 
 
 def main() -> int:
@@ -499,7 +548,13 @@ def main() -> int:
     parser.add_argument("--chunks", type=Path, default=DEFAULT_CHUNKS, help="Input textbook chunk JSONL path.")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="Output SQLite FTS5 index path.")
     parser.add_argument("--alias-out", type=Path, default=DEFAULT_ALIAS_OUT, help="Output alias JSON path.")
-    parser.add_argument("--with-embeddings", action="store_true", help="Call the configured embedding model and cache vectors.")
+    parser.add_argument(
+        "--with-embeddings",
+        action="store_true",
+        default=DEFAULT_AUTO_EMBEDDINGS,
+        help="Call the configured embedding model and cache vectors. Also defaults on when POINTPOINT_EMBEDDING_ENABLED=1.",
+    )
+    parser.add_argument("--no-embeddings", dest="with_embeddings", action="store_false", help="Disable embedding calls for this build.")
     parser.add_argument("--embedding-batch-size", type=int, default=DEFAULT_EMBEDDING_BATCH_SIZE)
     parser.add_argument("--embedding-text-chars", type=int, default=DEFAULT_EMBEDDING_TEXT_CHARS)
     parser.add_argument("--embedding-dimensions", type=int, default=DEFAULT_EMBEDDING_DIMENSIONS)
@@ -533,8 +588,11 @@ def main() -> int:
             hits = smoke_query(conn, args.smoke_query)
             if not hits:
                 raise SystemExit(f"Smoke query returned no hits: {args.smoke_query}")
-            for rank, (chunk_id, book, page, score) in enumerate(hits, start=1):
-                print(f"{rank}. bm25={score:.4f} {book} p.{page} chunk={chunk_id}")
+            for rank, (chunk_id, book, page, content_type, noise_score, score) in enumerate(hits, start=1):
+                print(
+                    f"{rank}. bm25={score:.4f} {book} p.{page} "
+                    f"type={content_type} noise={noise_score:.2f} chunk={chunk_id}"
+                )
     finally:
         conn.close()
     return 0

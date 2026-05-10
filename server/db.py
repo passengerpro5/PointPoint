@@ -104,7 +104,7 @@ def init_db(db_path: Path = settings.db_path) -> None:
 
 @contextmanager
 def connect() -> Iterator[sqlite3.Connection]:
-    init_db()
+    init_db(settings.db_path)
     conn = sqlite3.connect(settings.db_path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")

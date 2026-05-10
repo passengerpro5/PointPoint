@@ -568,6 +568,15 @@ svg.lucide {
   gap: 0;
 }
 
+.status-tools {
+  gap: 6px;
+}
+
+.status-tools .tool-button {
+  min-width: 48px;
+  padding: 0 10px;
+}
+
 .tool-button.active,
 .tool-button.active-orange,
 .tool-button.add-node {
@@ -2145,6 +2154,15 @@ svg.lucide {
   color: var(--kg-ink);
 }
 
+.review-actions .semantic {
+  background: #eaf7f8;
+  color: #066f7b;
+}
+
+.decision-row.is-saving {
+  opacity: 0.76;
+}
+
 .feedback-note {
   width: 100%;
   min-height: 64px;
@@ -3497,6 +3515,58 @@ svg.lucide {
   border-radius: 8px;
   background: #fff;
   padding: 12.3px;
+}
+
+.acceptance-status-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.acceptance-status-card {
+  min-width: 0;
+  border: 1px solid var(--kg-line);
+  border-left: 4px solid var(--kg-muted-2);
+  border-radius: 8px;
+  background: #fff;
+  padding: 10px 11px;
+}
+
+.acceptance-status-card.ok {
+  border-left-color: #099268;
+}
+
+.acceptance-status-card.watch {
+  border-left-color: var(--kg-orange);
+}
+
+.acceptance-status-card span,
+.acceptance-status-card em {
+  display: block;
+  min-width: 0;
+}
+
+.acceptance-status-card span {
+  color: var(--kg-muted);
+  font-size: 11.48px;
+  font-weight: 820;
+}
+
+.acceptance-status-card strong {
+  display: block;
+  margin-top: 2px;
+  color: var(--kg-ink);
+  font-size: 14.76px;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+
+.acceptance-status-card em {
+  margin-top: 3px;
+  color: var(--kg-ink-soft);
+  font-size: 11.48px;
+  font-style: normal;
+  line-height: 1.42;
 }
 
 .report-metric span,

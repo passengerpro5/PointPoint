@@ -17,7 +17,14 @@ from fastapi import HTTPException, UploadFile
 
 from scripts.build_retrieval_index import build_retrieval_index
 from scripts.build_pointpoint_demo import build_payload, parse_include_books
-from scripts.extract_textbook_chunks import chunk_text, extract_pdf, normalize_text, stable_id as chunk_stable_id
+from scripts.extract_textbook_chunks import (
+    DEFAULT_CHUNK_OVERLAP,
+    DEFAULT_CHUNK_SIZE,
+    chunk_text,
+    extract_textbook_file,
+    normalize_text,
+    stable_id as chunk_stable_id,
+)
 from scripts.extract_textbook_images import extract_pdf_images
 
 from .config import settings
@@ -28,7 +35,7 @@ from .vision import analyze_image_with_codex_local
 
 
 DEFAULT_PROJECT_ID = "default"
-SAFE_UPLOAD_EXTENSIONS = {".pdf", ".txt", ".md", ".docx"}
+SAFE_UPLOAD_EXTENSIONS = {".pdf", ".txt", ".md", ".docx", ".csv", ".xlsx", ".xls"}
 PARTIAL_UPLOADS_DIRNAME = ".partial_uploads"
 UPLOAD_ID_PATTERN = re.compile(r"^up-[a-f0-9]{12}$")
 MIN_UPLOAD_CHUNK_BYTES = 1024 * 1024
@@ -654,7 +661,7 @@ def book_title_from_filename(filename: str) -> str:
     return re.sub(r"^\d+[_-]?", "", Path(filename).stem).strip() or Path(filename).stem
 
 
-def extract_text_file(path: Path, title: str, chunk_size: int = 900, overlap: int = 120) -> tuple[list[dict], dict]:
+def extract_text_file(path: Path, title: str, chunk_size: int = DEFAULT_CHUNK_SIZE, overlap: int = DEFAULT_CHUNK_OVERLAP) -> tuple[list[dict], dict]:
     text = normalize_text(path.read_text(encoding="utf-8", errors="ignore"))
     records = []
     for chunk_index, chunk in enumerate(chunk_text(text, chunk_size, overlap)):
@@ -681,7 +688,7 @@ def extract_text_file(path: Path, title: str, chunk_size: int = 900, overlap: in
     return records, stats
 
 
-def extract_docx_file(path: Path, title: str, chunk_size: int = 900, overlap: int = 120) -> tuple[list[dict], dict]:
+def extract_docx_file(path: Path, title: str, chunk_size: int = DEFAULT_CHUNK_SIZE, overlap: int = DEFAULT_CHUNK_OVERLAP) -> tuple[list[dict], dict]:
     try:
         with zipfile.ZipFile(path) as archive:
             xml = archive.read("word/document.xml")
@@ -704,6 +711,8 @@ def extract_docx_file(path: Path, title: str, chunk_size: int = 900, overlap: in
 
 def parser_config_summary() -> dict[str, Any]:
     return {
+        "chunk_size": DEFAULT_CHUNK_SIZE,
+        "overlap": DEFAULT_CHUNK_OVERLAP,
         "pdf_text_max_pages": settings.pdf_text_max_pages or None,
         "pdf_image_max_pages": settings.pdf_image_max_pages or None,
         "pdf_image_max_records": settings.pdf_image_max_records or None,
@@ -817,7 +826,13 @@ def compile_project_inputs(
         update_textbook_status(item["id"], "parsing")
         try:
             if suffix == ".pdf":
-                records, stats = extract_pdf(path, 900, 120, settings.pdf_text_max_pages)
+                records, stats = extract_textbook_file(
+                    path,
+                    title,
+                    DEFAULT_CHUNK_SIZE,
+                    DEFAULT_CHUNK_OVERLAP,
+                    settings.pdf_text_max_pages,
+                )
                 asset_dir = work_dir / "image_assets" if settings.extract_image_assets else None
                 image_records, image_stat = extract_pdf_images(
                     path,
@@ -850,6 +865,21 @@ def compile_project_inputs(
                     "file": str(path),
                     "pages": 1,
                     "processed_pages": 1,
+                    "pages_with_images": 0,
+                    "images": 0,
+                    "parser": "not_applicable",
+                    "parser_status": "not_applicable",
+                    "asset_export": "not_applicable",
+                }
+            elif suffix in {".csv", ".xlsx", ".xls"}:
+                records, stats = extract_textbook_file(path, title, DEFAULT_CHUNK_SIZE, DEFAULT_CHUNK_OVERLAP)
+                stats["skipped_pages"] = 0
+                image_records = []
+                image_stat = {
+                    "book": title,
+                    "file": str(path),
+                    "pages": stats.get("pages", 1),
+                    "processed_pages": stats.get("processed_pages", stats.get("pages", 1)),
                     "pages_with_images": 0,
                     "images": 0,
                     "parser": "not_applicable",
@@ -896,8 +926,8 @@ def compile_project_inputs(
     manifest = {
         "input_dir": str(settings.upload_dir / project_id),
         "output": str(chunks_path),
-        "chunk_size": 900,
-        "overlap": 120,
+        "chunk_size": DEFAULT_CHUNK_SIZE,
+        "overlap": DEFAULT_CHUNK_OVERLAP,
         "books": book_stats,
         "total_books": len(book_stats),
         "total_chunks": len(all_records),
@@ -1309,6 +1339,78 @@ def list_feedback_messages(project_id: str, owner_id: str = "demo", limit: int =
     return [dict(row) for row in reversed(rows)]
 
 
+def infer_feedback_semantics(action: str, note: str, semantic_intent: str | None = None) -> dict[str, str]:
+    normalized = re.sub(r"\s+", "", (note or "").lower())
+    requested = str(action or "").lower()
+    inferred_action = requested if requested in {"merge", "keep", "remove"} else ""
+    intent = semantic_intent or f"button-{requested or 'unknown'}"
+    says_keep = bool(re.search(r"不要(删除|隐藏|移除|去掉)|别(删|隐藏)|保留|恢复|留下|keep|restore", normalized))
+    says_split = bool(re.search(r"不要合并|不应合并|不能合并|拆分|分开|独立|单列|独立说明|split|separate", normalized))
+    says_remove = bool(re.search(r"删除|隐藏|移除|去掉|去除|不展示|remove|hide|drop", normalized))
+    says_merge = bool(re.search(r"合并|归并|融合|压缩到|并入|merge|combine", normalized))
+    says_accept = bool(re.search(r"确认|同意|通过|正确|接受|approve|accept", normalized))
+    if requested in {"auto", "semantic", ""}:
+        if says_split:
+            inferred_action = "keep"
+            intent = semantic_intent or "split-or-independent"
+        elif says_keep:
+            inferred_action = "keep"
+            intent = semantic_intent or "keep-or-restore"
+        elif says_remove:
+            inferred_action = "remove"
+            intent = semantic_intent or "remove-or-hide"
+        elif says_merge:
+            inferred_action = "merge"
+            intent = semantic_intent or "merge"
+        elif says_accept:
+            inferred_action = "keep"
+            intent = semantic_intent or "accept-current"
+    elif says_split and requested == "merge":
+        inferred_action = "keep"
+        intent = semantic_intent or "note-overrode-merge"
+    elif says_keep and requested == "remove":
+        inferred_action = "keep"
+        intent = semantic_intent or "note-overrode-remove"
+    if inferred_action not in {"merge", "keep", "remove"}:
+        inferred_action = "keep"
+    return {
+        "action": inferred_action,
+        "semantic_intent": intent,
+        "semantic_status": f"语义:{intent}",
+    }
+
+
+def apply_feedback_to_payload_graph(payload: dict[str, Any], decision: dict[str, Any], action: str) -> None:
+    related_ids = {
+        str(item)
+        for item in [decision.get("resultNodeId"), *list(decision.get("affectedNodeIds") or [])]
+        if item
+    }
+    if not related_ids:
+        return
+    nodes = payload.get("graph", {}).get("nodes", [])
+    if action == "remove":
+        for node in nodes:
+            if str(node.get("id")) in related_ids:
+                node["status"] = "removed"
+                node["teacher_hidden"] = True
+        return
+    for node in nodes:
+        if str(node.get("id")) in related_ids and node.get("status") == "removed":
+            node["status"] = "active"
+            node["teacher_hidden"] = False
+    if action != "merge":
+        return
+    source = next((item for item in decision.get("affectedNodeIds") or [] if item), None)
+    target = decision.get("resultNodeId")
+    if not source or not target or source == target:
+        return
+    edge_id = f"feedback-edge-{decision.get('id')}"
+    edges = payload.setdefault("graph", {}).setdefault("edges", [])
+    if not any(edge.get("id") == edge_id for edge in edges):
+        edges.insert(0, {"id": edge_id, "source": source, "target": target, "type": "teacher-feedback", "weight": 0.77})
+
+
 def persist_feedback(project_id: str, request: dict[str, Any], owner_id: str = "demo") -> dict[str, Any]:
     get_project_row(project_id, owner_id, write=True)
     payload, path = payload_for_project(project_id, owner_id)
@@ -1327,6 +1429,8 @@ def persist_feedback(project_id: str, request: dict[str, Any], owner_id: str = "
     timestamp = now_iso()
     note = request.get("note", "")
     author = request.get("author", "teacher")
+    semantic = infer_feedback_semantics(request.get("action", ""), note, request.get("semantic_intent"))
+    action = semantic["action"]
     with connect() as conn:
         conn.execute(
             """
@@ -1337,7 +1441,7 @@ def persist_feedback(project_id: str, request: dict[str, Any], owner_id: str = "
                 feedback_id,
                 project_id,
                 request["decision_id"],
-                request["action"],
+                action,
                 request.get("status"),
                 note,
                 author,
@@ -1356,7 +1460,7 @@ def persist_feedback(project_id: str, request: dict[str, Any], owner_id: str = "
                     feedback_id,
                     request["decision_id"],
                     "teacher",
-                    note or f"{author} requested {request['action']} on {request['decision_id']}",
+                    note or f"{author} requested {action} on {request['decision_id']}",
                     timestamp,
                 ),
                 (
@@ -1365,7 +1469,10 @@ def persist_feedback(project_id: str, request: dict[str, Any], owner_id: str = "
                     feedback_id,
                     request["decision_id"],
                     "system",
-                    f"Applied feedback action={request['action']} status={request.get('status') or 'unchanged'}",
+                    (
+                        f"Applied feedback action={action} status={request.get('status') or 'unchanged'} "
+                        f"semantic={semantic['semantic_intent']}"
+                    ),
                     timestamp,
                 ),
             ],
@@ -1374,13 +1481,17 @@ def persist_feedback(project_id: str, request: dict[str, Any], owner_id: str = "
 
     if request.get("status"):
         decision["status"] = request["status"]
+    decision["action"] = action
+    decision["semanticStatus"] = semantic["semantic_status"]
+    apply_feedback_to_payload_graph(payload, decision, action)
     decision.setdefault("feedbackHistory", []).append(
         {
             "id": feedback_id,
             "by": author,
-            "action": request["action"],
+            "action": action,
             "status": request.get("status"),
             "note": note,
+            "semanticIntent": semantic["semantic_intent"],
             "at": timestamp,
         }
     )

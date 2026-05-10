@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import re
 import urllib.error
 import urllib.request
@@ -122,14 +123,30 @@ def retrieve_and_rerank(payload: dict[str, Any], question: str, top_k: int) -> l
 
 
 def llm_synthesis(question: str, citations: list[dict[str, Any]]) -> tuple[str | None, str]:
-    if not settings.llm_base_url or not settings.llm_api_key or not settings.llm_model:
+    base_url = (
+        settings.llm_base_url
+        or os.getenv("POINTPOINT_MODEL_BASE_URL", "")
+        or os.getenv("POINTPOINT_OPENAI_BASE_URL", "")
+    ).strip()
+    api_key = (
+        settings.llm_api_key
+        or os.getenv("POINTPOINT_MODEL_API_KEY", "")
+        or os.getenv("POINTPOINT_OPENAI_API_KEY", "")
+    ).strip()
+    model = (
+        os.getenv("POINTPOINT_SYNTHESIS_MODEL", "")
+        or settings.llm_model
+        or os.getenv("POINTPOINT_LLM_MODEL", "")
+        or os.getenv("POINTPOINT_JUDGE_MODEL", "")
+    ).strip()
+    if not base_url or not api_key or not model:
         return None, "not_configured"
     evidence = "\n".join(
         f"[{idx}] {item['book_title']} p.{item['page']} {item['excerpt'][:260]}"
         for idx, item in enumerate(citations, start=1)
     )
     body = {
-        "model": settings.llm_model,
+        "model": model,
         "messages": [
             {
                 "role": "system",
@@ -139,12 +156,12 @@ def llm_synthesis(question: str, citations: list[dict[str, Any]]) -> tuple[str |
         ],
         "temperature": 0.2,
     }
-    endpoint = settings.llm_base_url.rstrip("/") + "/chat/completions"
+    endpoint = base_url.rstrip("/") + "/chat/completions"
     request = urllib.request.Request(
         endpoint,
         data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
         headers={
-            "Authorization": f"Bearer {settings.llm_api_key}",
+            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         },
         method="POST",
@@ -388,12 +405,20 @@ def answer_question(
         {
             "chunk_id": item["id"],
             "book_title": item["book_title"],
+            "chapter": item.get("chapter", ""),
             "page": item["page"],
             "excerpt": item["excerpt"],
             "score": float(item["score"]),
             "source_type": item["source_type"],
             "reason": item.get("reason", "retrieval"),
             "source_scores": item.get("source_scores", {}),
+            "chunk_contract": {
+                "schema_version": retrieval_pipeline.get("chunk_contract", {}).get("schema_version"),
+                "content_type": item.get("content_type", "body"),
+                "noise_score": item.get("noise_score", 0.0),
+                "char_count": item.get("char_count", len(item.get("excerpt", ""))),
+                "token_count": item.get("token_count", 0),
+            },
         }
         for item in ranked
     ]

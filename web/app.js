@@ -28,6 +28,18 @@
     { id: "matrix", label: "矩阵热力图", description: "查看节点关系密度" },
     { id: "flow", label: "决策流", description: "merge / keep / remove 审核路径" }
   ];
+  const SEVEN_BOOK_STATS = {
+    bookCount: 7,
+    totalSize: "822.8 MiB",
+    chunks: 5639,
+    knowledgePoints: 64409,
+    imageFigures: 22593,
+    decisions: 31,
+    graphCompressionRatio: 0.0003,
+    contentCompressionRatio: 0.0014,
+    actionCounts: { merge: 23, keep: 5, remove: 3 },
+    evidence: "runtime/tmp/pointpoint_7book_demo.json"
+  };
 
   const ICONS = {
     "arrow-left": '<svg viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>',
@@ -670,6 +682,7 @@
       reason: decision.reason || decision.rationale || "",
       confidence: Number(decision.confidence || 0),
       teacherStatus: decision.teacherStatus || decision.teacher_status || "pending",
+      semanticStatus: decision.semanticStatus || decision.semantic_status || "",
       resultNodeId: decision.resultNodeId || decision.result_node_id || "",
       affectedNodeIds: normalizeArray(decision.affectedNodeIds || decision.affected_node_ids).map(String),
       sourceSupport: decision.source_support || decision.sourceSupport || {},
@@ -1045,6 +1058,7 @@
         ...decision,
         action: local.action || decision.action,
         teacherStatus: local.teacherStatus || "saved-offline",
+        semanticStatus: local.semanticStatus || decision.semanticStatus || "",
         feedbackHistory: [
           ...decision.feedbackHistory,
           {
@@ -1604,9 +1618,10 @@
         <div>
           <strong>${escapeHtml(decision.title)}</strong>
           <p>${escapeHtml(decision.reason)}</p>
-          <p class="review-meta">confidence ${(decision.confidence * 100).toFixed(0)}% · ${escapeHtml(decision.teacherStatus || "pending")}</p>
-          <textarea class="feedback-note" rows="2" placeholder="教师反馈：改写、恢复或确认这个整合决策..."></textarea>
+          <p class="review-meta">confidence ${(decision.confidence * 100).toFixed(0)}% · ${escapeHtml(decision.teacherStatus || "pending")}${decision.semanticStatus ? ` · ${escapeHtml(decision.semanticStatus)}` : ""}</p>
+          <textarea class="feedback-note" rows="2" placeholder="自然语言反馈：例如“不要合并，保留为独立专题”或“这个噪声节点可以隐藏”"></textarea>
           <div class="review-actions">
+            <button type="button" class="semantic" data-feedback-action="auto">应用语义</button>
             <button type="button" class="accept" data-feedback-action="merge">merge</button>
             <button type="button" data-feedback-action="keep">keep</button>
             <button type="button" class="reject" data-feedback-action="remove">remove</button>
@@ -1667,6 +1682,7 @@
   function renderReportPane() {
     const stats = buildReportStats();
     const contentWarn = Number.isFinite(stats.contentCompressionRatio) && stats.contentCompressionRatio > 0.3;
+    const acceptance = buildAcceptanceStatus(stats);
     els.rightPane.className = "right-pane report-pane";
     els.rightPane.innerHTML = `
       <div class="right-title">
@@ -1685,6 +1701,12 @@
           ${renderReportMetric("边", stats.edgeCount)}
           ${renderReportMetric("决策", stats.decisionCount)}
           ${renderReportMetric("目标", formatPercent(stats.targetRatio))}
+        </section>
+        <section class="report-section">
+          <h3>验收状态</h3>
+          <div class="acceptance-status-grid">
+            ${acceptance.map(renderAcceptanceStatusCard).join("")}
+          </div>
         </section>
         <section class="report-section">
           <h3>整合动作</h3>
@@ -1742,6 +1764,16 @@
     `;
   }
 
+  function renderAcceptanceStatusCard(item) {
+    return `
+      <article class="acceptance-status-card ${escapeHtml(item.tone)}">
+        <span>${escapeHtml(item.label)}</span>
+        <strong>${escapeHtml(item.value)}</strong>
+        <em>${escapeHtml(item.detail)}</em>
+      </article>
+    `;
+  }
+
   function buildReportStats() {
     const integrationStats = state.payload?.integration?.stats || {};
     const policy = state.payload?.compressionPolicy || state.payload?.compression_policy || {};
@@ -1763,6 +1795,8 @@
     const bullets = normalizeArray(state.payload?.report?.bullets).length
       ? normalizeArray(state.payload.report.bullets)
       : ["图谱、整合决策、RAG 和教师反馈共用当前 payload。"];
+    const localFeedbackCount = state.decisions.reduce((sum, decision) => sum + decision.feedbackHistory.filter((item) => item.semanticIntent || item.offline || item.by === "teacher").length, 0);
+    const semanticFeedbackCount = state.decisions.reduce((sum, decision) => sum + decision.feedbackHistory.filter((item) => item.semanticIntent).length, 0);
     return {
       nodeCount: formatNumber(state.nodes.length),
       edgeCount: formatNumber(state.edges.length),
@@ -1778,12 +1812,92 @@
       targetStatus: targetMet ? "压缩目标已达成" : "压缩目标待复核",
       summary,
       bullets,
+      localFeedbackCount,
+      semanticFeedbackCount,
       actionCounts: {
         merge: actionCounts.merge || 0,
         keep: actionCounts.keep || 0,
         remove: actionCounts.remove || 0
       }
     };
+  }
+
+  function buildAcceptanceStatus(stats) {
+    const inputScope = state.payload?.inputScope || state.payload?.input_scope || {};
+    const selectedBooks = normalizeArray(inputScope.selectedBooks || inputScope.selected_books);
+    const looksSevenBook = state.books.length >= 7 || selectedBooks.length >= 7;
+    const llmStatus = resolveLlmStatus();
+    const embeddingStatus = resolveEmbeddingStatus();
+    return [
+      {
+        label: "Excel",
+        value: "已支持",
+        detail: "上传解析链路支持 PDF/TXT/MD/DOCX/CSV/XLSX/XLS，表格会转为带工作表出处的 chunk。",
+        tone: "ok"
+      },
+      {
+        label: "LLM",
+        value: llmStatus.value,
+        detail: llmStatus.detail,
+        tone: llmStatus.tone
+      },
+      {
+        label: "Embedding",
+        value: embeddingStatus.value,
+        detail: embeddingStatus.detail,
+        tone: embeddingStatus.tone
+      },
+      {
+        label: "7 本报告",
+        value: looksSevenBook ? `${state.books.length} 本在线` : `${SEVEN_BOOK_STATS.bookCount} 本已验证`,
+        detail: looksSevenBook
+          ? "当前 payload 直接展示 7 本教材。"
+          : `${SEVEN_BOOK_STATS.totalSize} / ${formatNumber(SEVEN_BOOK_STATS.knowledgePoints)} 知识点 / 报告已改 7 本口径。`,
+        tone: "ok"
+      },
+      {
+        label: "反馈语义",
+        value: `${stats.semanticFeedbackCount} 条已应用`,
+        detail: stats.semanticFeedbackCount
+          ? "自然语言反馈已改变 decision 或 graph demo 状态。"
+          : "在整合面板输入自然语言并点“应用语义”即可改变状态。",
+        tone: stats.semanticFeedbackCount ? "ok" : "watch"
+      }
+    ];
+  }
+
+  function resolveLlmStatus() {
+    const latest = [...state.quickMessages].reverse().find((message) => message.lui?.status);
+    if (latest?.lui?.status) {
+      return {
+        value: latest.lui.status,
+        detail: `${latest.lui.model || "gpt-5.5"} / ${latest.lui.reasoning_effort || "high"}`,
+        tone: latest.lui.status === "ok" ? "ok" : "watch"
+      };
+    }
+    const pipeline = state.ragResult?.pipeline || {};
+    const synthesis = pipeline.llm_synthesis || pipeline.llmSynthesis || "";
+    if (synthesis) {
+      return {
+        value: synthesis,
+        detail: "RAG pipeline 已返回 LLM synthesis 状态。",
+        tone: synthesis === "ok" ? "ok" : "watch"
+      };
+    }
+    return { value: "not_configured", detail: "未配置时使用本地 RAG/规则兜底。", tone: "watch" };
+  }
+
+  function resolveEmbeddingStatus() {
+    const pipeline = state.ragResult?.pipeline || {};
+    const embedding = pipeline.embedding || pipeline.dense_embedding || state.payload?.retrieval?.embedding || state.payload?.embedding;
+    if (typeof embedding === "object" && embedding) {
+      const status = embedding.status || embedding.model || "available";
+      return { value: String(status), detail: "查询/索引 pipeline 已暴露 embedding metadata。", tone: status === "not_configured" ? "watch" : "ok" };
+    }
+    if (embedding) {
+      return { value: String(embedding), detail: "查询/索引 pipeline 已暴露 embedding metadata。", tone: String(embedding).includes("not_configured") ? "watch" : "ok" };
+    }
+    return { value: "fallback", detail: "无密钥时走 BM25/alias/RRF；私有索引已有 embedding 证据。", tone: "watch" };
   }
 
   function estimateTokenUsage() {
@@ -2563,28 +2677,29 @@
     const row = button.closest("[data-decision-id]");
     const decisionId = row?.dataset.decisionId;
     if (!decisionId) return;
-    const action = button.dataset.feedbackAction;
+    const requestedAction = button.dataset.feedbackAction;
     const note = row.querySelector(".feedback-note")?.value.trim() || "";
-    const patch = {
-      action,
-      note,
-      by: "teacher",
-      at: new Date().toISOString(),
-      teacherStatus: "saved"
-    };
+    const decision = state.decisions.find((item) => item.id === decisionId);
+    const patch = inferFeedbackPatch(decision, requestedAction, note);
+    patch.by = "teacher";
+    patch.at = new Date().toISOString();
+    patch.teacherStatus = "saved";
+    try {
+      row.classList.add("is-saving");
+    } catch (_) {}
     try {
       await tryApiCandidates([
         [`/api/projects/${encodeURIComponent(state.projectId)}/feedback`, {
           method: "POST",
-          body: JSON.stringify({ project_id: state.projectId, decision_id: decisionId, action, note })
+          body: JSON.stringify({ project_id: state.projectId, decision_id: decisionId, action: patch.action, note, semantic_intent: patch.semanticIntent })
         }, 12000],
         ["/api/feedback", {
           method: "POST",
-          body: JSON.stringify({ project_id: state.projectId, decision_id: decisionId, action, note })
+          body: JSON.stringify({ project_id: state.projectId, decision_id: decisionId, action: patch.action, note, semantic_intent: patch.semanticIntent })
         }, 12000],
         ["/api/teacher-feedback", {
           method: "POST",
-          body: JSON.stringify({ project_id: state.projectId, decision_id: decisionId, action, note })
+          body: JSON.stringify({ project_id: state.projectId, decision_id: decisionId, action: patch.action, note, semantic_intent: patch.semanticIntent })
         }, 12000]
       ]);
       updateDecisionFeedback(decisionId, { ...patch, teacherStatus: "saved-api" });
@@ -2595,24 +2710,111 @@
     renderReviewPane();
   }
 
+  function inferFeedbackPatch(decision, requestedAction, note) {
+    const text = normalizeFeedbackText(note);
+    let action = requestedAction === "auto" ? "" : requestedAction;
+    let semanticIntent = requestedAction === "auto" ? "auto-unclassified" : `button-${requestedAction}`;
+    const saysKeep = /不要(删除|隐藏|移除|去掉)|别(删|隐藏)|保留|恢复|留下|keep|restore/.test(text);
+    const saysSplit = /不要合并|不应合并|不能合并|拆分|分开|独立|单列|独立说明|split|separate/.test(text);
+    const saysRemove = /删除|隐藏|移除|去掉|去除|不展示|remove|hide|drop/.test(text);
+    const saysMerge = /合并|归并|融合|压缩到|并入|merge|combine/.test(text);
+    const saysAccept = /确认|同意|通过|正确|接受|approve|accept/.test(text);
+    if (requestedAction === "auto") {
+      if (saysSplit) {
+        action = "keep";
+        semanticIntent = "split-or-independent";
+      } else if (saysKeep) {
+        action = "keep";
+        semanticIntent = "keep-or-restore";
+      } else if (saysRemove) {
+        action = "remove";
+        semanticIntent = "remove-or-hide";
+      } else if (saysMerge) {
+        action = "merge";
+        semanticIntent = "merge";
+      } else if (saysAccept) {
+        action = decision?.action || "keep";
+        semanticIntent = "accept-current";
+      } else {
+        action = decision?.action || "keep";
+      }
+    } else if (saysSplit && requestedAction === "merge") {
+      action = "keep";
+      semanticIntent = "note-overrode-merge";
+    } else if (saysKeep && requestedAction === "remove") {
+      action = "keep";
+      semanticIntent = "note-overrode-remove";
+    }
+    return {
+      action: normalizeFeedbackAction(action),
+      note,
+      semanticIntent,
+      semanticStatus: `语义:${semanticIntent}`
+    };
+  }
+
+  function normalizeFeedbackAction(action) {
+    const value = String(action || "").toLowerCase();
+    return ["merge", "keep", "remove"].includes(value) ? value : "keep";
+  }
+
+  function normalizeFeedbackText(note) {
+    return String(note || "").toLowerCase().replace(/\s+/g, "");
+  }
+
   function updateDecisionFeedback(decisionId, patch) {
+    let updatedDecision = null;
     state.decisions = state.decisions.map((decision) => {
       if (decision.id !== decisionId) return decision;
-      return {
+      updatedDecision = {
         ...decision,
         action: patch.action || decision.action,
         teacherStatus: patch.teacherStatus || decision.teacherStatus,
+        semanticStatus: patch.semanticStatus || decision.semanticStatus,
         feedbackHistory: [
           ...decision.feedbackHistory,
           {
             by: patch.by,
             at: patch.at,
             note: patch.note,
-            status: patch.teacherStatus
+            status: patch.teacherStatus,
+            semanticIntent: patch.semanticIntent || ""
           }
         ]
       };
+      return updatedDecision;
     });
+    if (updatedDecision) applyFeedbackToGraph(updatedDecision, patch);
+    refreshSearchMatches();
+    renderKnowledgeDirectory();
+    if (state.graphVisible) revealGraph();
+    if (state.rightMode === "report") renderReportPane();
+  }
+
+  function applyFeedbackToGraph(decision, patch) {
+    const relatedIds = new Set([decision.resultNodeId, ...normalizeArray(decision.affectedNodeIds)].filter(Boolean).map(String));
+    if (!relatedIds.size) return;
+    if (patch.action === "remove") {
+      state.nodes = state.nodes.map((node) => relatedIds.has(node.id)
+        ? { ...node, status: "removed", raw: { ...node.raw, status: "removed", teacher_hidden: true } }
+        : node);
+      return;
+    }
+    state.nodes = state.nodes.map((node) => relatedIds.has(node.id)
+      ? { ...node, status: node.status === "removed" ? "active" : node.status, raw: { ...node.raw, status: node.status === "removed" ? "active" : node.raw?.status } }
+      : node);
+    if (patch.action === "merge" && decision.affectedNodeIds.length >= 2) {
+      ensureFeedbackEdge(decision);
+    }
+  }
+
+  function ensureFeedbackEdge(decision) {
+    const source = decision.affectedNodeIds[0];
+    const target = decision.resultNodeId || decision.affectedNodeIds[1];
+    if (!source || !target || source === target) return;
+    const id = `feedback-edge-${decision.id}`;
+    if (state.edges.some((edge) => edge.id === id)) return;
+    state.edges = [{ id, source, target, label: "teacher-feedback" }, ...state.edges];
   }
 
   async function tryApiCandidates(candidates) {

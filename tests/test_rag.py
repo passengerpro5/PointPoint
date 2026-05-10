@@ -3,6 +3,7 @@ from pathlib import Path
 
 from server.rag import answer_question
 from server.retrieval import retrieve_evidence
+from scripts.build_retrieval_index import build_retrieval_index
 
 
 def synthetic_payload() -> dict:
@@ -75,12 +76,67 @@ def test_retrieve_evidence_filters_front_matter_noise_from_top_results():
         top_k=2,
     )
 
-    assert pipeline["retriever"] == "payload_alias_lexical_fallback"
+    assert pipeline["retriever"] == "payload_alias_local_semantic_fallback"
     assert pipeline["book_title_terms_removed"] is True
+    assert pipeline["sources"]["local_semantic_vector"] >= 1
+    assert pipeline["local_semantic"]["status"] == "succeeded"
+    assert pipeline["local_semantic"]["provider"] == "local"
+    assert pipeline["chunk_contract"]["schema_version"] == "pointpoint.rag.chunk.v2"
     assert ranked
     assert ranked[0]["chunk_id"] == "pathology-body"
     assert all(item["chunk_id"] != "front-matter" for item in ranked)
     assert "变质" in ranked[0]["excerpt"]
+
+
+def test_build_index_records_chunk_contract_and_quality_fields(tmp_path):
+    chunks = tmp_path / "chunks.jsonl"
+    index_path = tmp_path / "retrieval.sqlite"
+    alias_path = tmp_path / "aliases.json"
+    chunks.write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "id": "front",
+                        "book": "病理学",
+                        "page": 3,
+                        "text": "ISBN 版权所有 出版发行 定价 责任编辑 炎症 目录 .... ....",
+                    },
+                    ensure_ascii=False,
+                ),
+                json.dumps(
+                    {
+                        "id": "body",
+                        "book": "病理学",
+                        "chapter": "炎症",
+                        "page": 85,
+                        "text": "炎症是局部组织对损伤因子的防御反应，基本病理变化包括变质、渗出和增生。",
+                    },
+                    ensure_ascii=False,
+                ),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    result = build_retrieval_index(chunks, index_path, alias_path, with_embeddings=False)
+
+    assert result["chunks"] == 2
+    import sqlite3
+
+    conn = sqlite3.connect(index_path)
+    try:
+        meta = dict(conn.execute("SELECT key, value FROM meta").fetchall())
+        rows = dict(conn.execute("SELECT id, content_type FROM chunks").fetchall())
+        front_noise = conn.execute("SELECT noise_score FROM chunks WHERE id = 'front'").fetchone()[0]
+    finally:
+        conn.close()
+
+    assert meta["chunk_contract_schema"] == "pointpoint.rag.chunk.v2"
+    assert rows["front"] == "front_matter"
+    assert rows["body"] == "body"
+    assert front_noise >= 0.5
 
 
 def test_rag_quality_fixture_schema_has_actionable_expectations():

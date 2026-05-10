@@ -105,6 +105,21 @@
 
           <div class="toolbar-spacer"></div>
 
+          <div class="toolbar-group status-tools" role="group" aria-label="验收入口">
+            <button id="integrationEntry" class="tool-button" type="button" aria-expanded="false" aria-controls="rightPane">
+              整合
+            </button>
+            <button id="ragEntry" class="tool-button" type="button" aria-expanded="false" aria-controls="quickBody">
+              RAG
+            </button>
+            <button id="dialogEntry" class="tool-button" type="button" aria-expanded="false" aria-controls="quickBody">
+              对话
+            </button>
+            <button id="reportEntry" class="tool-button" type="button" aria-expanded="false" aria-controls="rightPane">
+              报告
+            </button>
+          </div>
+
           <div class="toolbar-group right-tools" role="group" aria-label="Project tools">
             <button id="exportButton" class="icon-button" type="button" aria-label="导出">
               <span data-icon="download"></span>
@@ -161,7 +176,7 @@
         </div>
       </main>
 
-      <input id="globalFileInput" class="visually-hidden" type="file" multiple accept=".pdf,.docx,.txt,.md,application/pdf,text/plain">
+      <input id="globalFileInput" class="visually-hidden" type="file" multiple accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls,application/pdf,text/plain,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel">
 
       <div id="globalDropOverlay" class="global-drop-overlay hidden" aria-hidden="true">
         <div class="global-drop-card">
@@ -236,6 +251,6 @@
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
     <script src="https://unpkg.com/@floating-ui/core@1.6.9/dist/floating-ui.core.umd.min.js"></script>
     <script src="https://unpkg.com/@floating-ui/dom@1.6.13/dist/floating-ui.dom.umd.min.js"></script>
-    <script src="./app.js?v=20260510-quick-anchor" defer></script>
+    <script src="./app.js?v=20260510-status-feedback" defer></script>
   </body>
 </html>
