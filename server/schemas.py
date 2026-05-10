@@ -22,9 +22,21 @@ class GenerateGraphRequest(BaseModel):
     images_path: str | None = None
 
 
+class ChunkedUploadInitRequest(BaseModel):
+    filename: str = Field(min_length=1, max_length=240)
+    byte_size: int = Field(ge=0)
+    content_type: str = Field(default="", max_length=120)
+    part_size: int | None = Field(default=None, ge=1)
+
+
 class RagQueryRequest(BaseModel):
     question: str = Field(min_length=1, max_length=500)
     top_k: int = Field(default=5, ge=1, le=12)
+
+
+class LuiQueryRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=800)
+    top_k: int = Field(default=6, ge=1, le=12)
 
 
 class ImageAnalyzeRequest(BaseModel):

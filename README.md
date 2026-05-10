@@ -61,6 +61,14 @@ python3 scripts/build_pointpoint_demo.py \
 
 PointPoint 现在以 FastAPI 常驻服务运行：同一个进程提供 `/api/*`、上传、任务轮询、RAG、教师反馈持久化，并托管 `web/` 前端。
 
+**一键 Docker 启动：**
+
+```bash
+docker compose up --build
+```
+
+浏览器打开 `http://127.0.0.1:8000`，API 文档在 `http://127.0.0.1:8000/docs`。Compose 复用根目录 `Dockerfile`，只启动一个 FastAPI 服务，并把容器内 `/app/runtime` 持久化到 `pointpoint-runtime` volume。
+
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
@@ -80,12 +88,84 @@ API 文档：
 http://127.0.0.1:8789/docs
 ```
 
-可选 LLM 合成配置。未配置时，RAG 仍会在服务端执行 hybrid keyword + hashed embedding 检索、rerank 和 citation 组装，并明确返回 `llm_synthesis: not_configured`：
+上传限制由后端环境变量控制：
+
+```bash
+export POINTPOINT_MAX_UPLOAD_BYTES=1536MiB
+export POINTPOINT_UPLOAD_PREFLIGHT_OVERHEAD_BYTES=8MiB
+export POINTPOINT_UPLOAD_CHUNK_BYTES=32MiB
+```
+
+默认单文件接收上限是 1536MiB，覆盖赛方 7 本教材约 826MB 的输入规模并留出 multipart 开销。`GET /api/health` 会返回 `max_upload_bytes` 和当前 upload/parser limits；超限请求会返回 413，并带上配置上限、观测大小或 `Content-Length`。
+
+上传接口：
+
+```text
+POST /api/projects/{project_id}/textbooks                 # 兼容现有 multipart/form-data
+PUT  /api/projects/{project_id}/textbooks/raw?filename=... # 原始请求体流式落盘
+POST /api/projects/{project_id}/textbooks/chunked/init     # 客户端分片上传初始化
+PUT  /api/projects/{project_id}/textbooks/chunked/{upload_id}/parts/{part_index}
+POST /api/projects/{project_id}/textbooks/chunked/{upload_id}/complete
+```
+
+这解决的是后端接收与落盘上限，不等于完整 1GB 解析流水线已经流式化。当前 PDF 解析仍是文件落盘后的后台任务，并通过 `POINTPOINT_PDF_TEXT_MAX_PAGES`、`POINTPOINT_PDF_IMAGE_MAX_PAGES`、`POINTPOINT_PDF_IMAGE_MAX_RECORDS` 和图片资产开关控制耗时与派生 artifact。公开宣称 1GB 级分析前，还需要在最终部署平台验证反向代理 body limit、请求超时、持久磁盘空间、SQLite/DB 路径和代表性大文件 smoke test。
+
+运行时持久化采用三层结构：
+
+- 主 SQLite：`runtime/pointpoint.sqlite3`，保存项目、上传文件、任务状态、artifact 注册表、RAG 查询日志、教师反馈日志和教师/system 消息流。
+- 项目 artifact：`runtime/artifacts/{project_id}/`，保存图谱 payload、解析 chunks、图片 metadata、section summary 和报告状态；`GET /api/projects/{project_id}/artifacts` 可查看已生成 artifact。
+- 项目检索索引：`runtime/artifacts/{project_id}/source/retrieval_index.sqlite` 与 `retrieval_aliases.json`，用于 FTS5/BM25、alias/RRF 和可选 embedding 缓存。
+
+这是一套面向比赛 P0 的 artifact-first 架构：它能支撑上传、图谱、RAG、反馈和报告链路，并保持公开仓库不包含教材全文。长期生产化时，应把 SQLite control plane 迁移到托管数据库，把教材和图片资产放入对象存储，并按需要接入 FAISS/Chroma/Qdrant 等向量库。
+
+审计/演示接口：
+
+```text
+GET /api/projects/{project_id}/artifacts
+GET /api/projects/{project_id}/rag/logs
+GET /api/projects/{project_id}/feedback/messages
+```
+
+可选 LLM 合成配置。未配置时，RAG 仍会在服务端执行 FTS5/BM25 + alias + RRF 检索、citation 组装，并明确返回 `llm_synthesis: not_configured`：
 
 ```bash
 export POINTPOINT_LLM_BASE_URL=https://your-openai-compatible-endpoint/v1
 export POINTPOINT_LLM_API_KEY=...
 export POINTPOINT_LLM_MODEL=...
+```
+
+LUI 对话使用项目知识库检索结果作为上下文，并在有 Codex local / OpenAI-compatible Responses API 时调用 `gpt-5.5` + reasoning `high` 生成回答，同时返回可自动聚焦的图谱节点动作。未配置 Codex local 时，接口仍返回知识库检索回答、引用和确定性节点调度，并明确返回 `lui.status: not_configured`：
+
+```bash
+export POINTPOINT_CODEX_LOCAL_BASE_URL=http://127.0.0.1:<port>/v1
+export POINTPOINT_CODEX_LOCAL_API_KEY=    # 本地服务不需要鉴权时可留空
+export POINTPOINT_LUI_MODEL=gpt-5.5
+export POINTPOINT_LUI_REASONING_EFFORT=high
+```
+
+接口：
+
+```text
+POST /api/projects/{project_id}/lui/query
+```
+
+可选 AiHubMix / OpenAI-compatible embedding 增强。开启后，构建检索索引时会把 chunk 的短上下文发送到 embedding endpoint，向量缓存进私有 SQLite；查询时只发送问题文本，并与 BM25/alias 结果做 RRF 融合。未开启或调用失败时自动回退到本地确定性检索：
+
+```bash
+export POINTPOINT_MODEL_BASE_URL=https://aihubmix.com/v1
+export POINTPOINT_MODEL_API_KEY=...
+export POINTPOINT_EMBEDDING_MODEL=text-embedding-v4
+export POINTPOINT_EMBEDDING_DIMENSIONS=1024
+export POINTPOINT_EMBEDDING_ENABLED=1
+
+.venv/bin/python scripts/build_retrieval_index.py \
+  --chunks data/textbook_chunks.jsonl \
+  --out data/retrieval_index.sqlite \
+  --alias-out data/retrieval_aliases.json \
+  --include-books '局部解剖学,病理学' \
+  --with-embeddings \
+  --embedding-dimensions 1024 \
+  --smoke-query 炎症
 ```
 
 可选 Codex 本地 VLM/OCR 配置。用于私有 runtime 图片资产的语义理解，默认模型为 `gpt-5.5`，reasoning effort 为 `high`：

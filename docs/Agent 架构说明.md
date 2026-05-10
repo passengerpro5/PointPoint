@@ -34,6 +34,19 @@ Orchestrator 的职责是控制输入输出路径、缓存 artifact、维护状�
 
 Orchestrator 不绑定固定教材集合。第一版测试通过 `--include-books 局部解剖学,病理学` 收窄输入，验证局部解剖学和病理学两本书的案例；产品形态仍是用户输入任意教材后生成知识图谱。
 
+## 状态与数据库设计
+
+PointPoint 的 P0 数据库不是一个全量图数据库，而是三层持久化：
+
+1. **SQLite control plane**：`projects`、`textbooks`、`tasks`、`feedback` 记录项目归属、上传文件、后台任务、教师反馈日志。
+2. **SQLite audit plane**：`project_artifacts`、`rag_query_logs`、`feedback_messages` 记录每次图谱生成的关键 artifact、RAG 查询 pipeline、教师与系统反馈消息。
+3. **Runtime artifacts**：每个项目的图谱、原子知识点、图片 metadata、整合决策、压缩统计、报告状态写入 `runtime/artifacts/{project_id}/`，由 `projects.payload_path` 指向当前版本。
+4. **Project retrieval index**：每个项目在 `runtime/artifacts/{project_id}/source/` 下生成 `retrieval_index.sqlite` 和 `retrieval_aliases.json`，承接 RAG 的 chunk 索引、BM25/alias 检索和可选 embedding 缓存。
+
+这种设计对应赛题的核心链路：上传教材、建立结构化数据、构建图谱、建立 RAG 索引、问答引用来源、教师反馈修改结果。没有把图谱本体强行拆进关系型表，是因为 P0 阶段图谱 schema、整合决策字段和报告统计仍在快速迭代；artifact-first 更容易保持前端、RAG、报告和评审复现的一致性。
+
+工程边界也明确：当前 SQLite 适合黑客松 P0 和小规模公网 demo；如果扩展为长期多租户系统，应将 control plane 迁移到 PostgreSQL/MySQL，将教材文件与图片资产迁移到对象存储，将 RAG 索引迁移到 FAISS/Chroma/Qdrant 等向量库，并增加真实登录、审计日志、限流和上传安全扫描。
+
 ## Parser Agent
 
 职责：
@@ -59,6 +72,7 @@ API artifact：
 - 上传文件保存在 `runtime/uploads/{project_id}/`。
 - 项目私有 chunks/manifest/image inventory 保存在 `runtime/artifacts/{project_id}/source/`。
 - 生成后的图谱 payload 保存在 `runtime/artifacts/{project_id}/pointpoint_demo.json`。
+- `project_artifacts` 表登记 source chunks、manifest、image inventory、graph payload、retrieval index、retrieval aliases 和 section summary tree，评审可通过 `/api/projects/{project_id}/artifacts` 查看。
 
 设计取舍：
 
@@ -145,10 +159,12 @@ P0 artifact：
 
 - `web/data/pointpoint_demo.json` 的 `rag` 与 `chunks` 区块。
 - 可扩展拆分：`web/data/rag_index.json`。
+- API 形态：`POST /api/projects/{project_id}/rag/query` 返回 `query_log`，`GET /api/projects/{project_id}/rag/logs` 可查看历史问题、retriever、citation 数量和 pipeline。
 
 设计取舍：
 
-- P0 可从关键词/BM25 fallback 起步，embedding 和 reranker 作为 P1 增强。
+- P0 采用 SQLite FTS5/BM25 + alias/RRF + payload fallback，embedding、reranker 和向量库作为可插拔增强。
+- 赛题推荐 FAISS/ChromaDB，但不强制唯一实现；当前文档中明确把 SQLite FTS5 作为比赛版稳定 fallback，并保留升级到向量库的路径。
 - RAG 只回答教材整合与教学解释问题，不回答临床诊断、处方或真实患者问题。
 
 ## Teacher Feedback Agent
@@ -165,7 +181,7 @@ P0 artifact：
 - `web/data/pointpoint_demo.json` 中每条决策的 `feedbackHistory`。
 - 可扩展拆分：`web/data/teacher_feedback_log.json`。
 - 更新后的 `integration` 与 `graph` 区块。
-- API 形态：`POST /api/projects/{project_id}/feedback` 会写入 SQLite `feedback` 表，并同步更新项目 runtime artifact。
+- API 形态：`POST /api/projects/{project_id}/feedback` 会写入 SQLite `feedback` 和 `feedback_messages` 表，并同步更新项目 runtime artifact；`GET /api/projects/{project_id}/feedback/messages` 返回教师/system 消息流。
 
 设计取舍：
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -46,6 +47,16 @@ def chunk_text(text: str, size: int, overlap: int) -> list[str]:
     return chunks
 
 
+def env_int(name: str, default: int) -> int:
+    value = os.getenv(name)
+    if value is None or value.strip() == "":
+        return default
+    parsed = int(value)
+    if parsed < 0:
+        raise SystemExit(f"{name} must be >= 0, got {parsed}")
+    return parsed
+
+
 def stable_id(book: str, page: int, chunk_index: int, text: str) -> str:
     raw = f"{book}|{page}|{chunk_index}|{text[:120]}".encode("utf-8", "ignore")
     return hashlib.sha1(raw).hexdigest()[:16]
@@ -67,18 +78,42 @@ def filter_pdfs(pdfs: list[Path], include_books: list[str]) -> list[Path]:
     return selected
 
 
+def parser_status(total_pages: int, processed_pages: int, page_error_count: int, chunks: int) -> str:
+    limited = processed_pages < total_pages
+    if page_error_count and limited:
+        return "limited_with_page_errors"
+    if page_error_count:
+        return "succeeded_with_page_errors"
+    if limited:
+        return "limited"
+    if chunks == 0:
+        return "no_extractable_text"
+    return "succeeded"
+
+
 def extract_pdf(pdf_path: Path, chunk_size: int, overlap: int, limit_pages: int = 0) -> tuple[list[dict], dict]:
-    reader = PdfReader(str(pdf_path))
+    try:
+        reader = PdfReader(str(pdf_path))
+    except Exception as exc:
+        raise RuntimeError(
+            f"Cannot open PDF {pdf_path.name}: {exc}. The file may be corrupt, encrypted, or too large for pypdf."
+        ) from exc
+
     records: list[dict] = []
     extracted_pages = 0
     empty_pages = 0
-    pages = reader.pages[:limit_pages] if limit_pages else reader.pages
+    total_pages = len(reader.pages)
+    configured_limit = max(0, int(limit_pages or 0))
+    processed_pages = min(total_pages, configured_limit) if configured_limit else total_pages
+    pages = reader.pages[:processed_pages]
+    page_errors: list[dict[str, object]] = []
 
     for page_index, page in enumerate(pages, start=1):
         try:
             text = normalize_text(page.extract_text() or "")
         except Exception as exc:  # keep processing other pages
             text = ""
+            page_errors.append({"page": page_index, "error": str(exc)[:240]})
             print(f"[warn] extract failed: {pdf_path.name} page {page_index}: {exc}", file=sys.stderr)
 
         if text:
@@ -102,10 +137,16 @@ def extract_pdf(pdf_path: Path, chunk_size: int, overlap: int, limit_pages: int 
     stats = {
         "book": pdf_path.stem,
         "file": str(pdf_path),
-        "pages": len(reader.pages),
-        "processed_pages": len(pages),
+        "pages": total_pages,
+        "processed_pages": processed_pages,
         "extracted_pages": extracted_pages,
         "empty_pages": empty_pages,
+        "skipped_pages": max(total_pages - processed_pages, 0),
+        "page_limit": configured_limit or None,
+        "parser": "pypdf",
+        "parser_status": parser_status(total_pages, processed_pages, len(page_errors), len(records)),
+        "page_error_count": len(page_errors),
+        "page_errors": page_errors[:5],
         "chunks": len(records),
     }
     return records, stats
@@ -118,7 +159,12 @@ def main() -> int:
     parser.add_argument("--manifest", default="data/textbook_manifest.json", help="Output manifest JSON path.")
     parser.add_argument("--chunk-size", type=int, default=900)
     parser.add_argument("--overlap", type=int, default=120)
-    parser.add_argument("--limit-pages", type=int, default=0, help="For smoke tests only; 0 means all pages.")
+    parser.add_argument(
+        "--limit-pages",
+        type=int,
+        default=env_int("POINTPOINT_PDF_TEXT_MAX_PAGES", 0),
+        help="Maximum pages per PDF. 0 means all pages. Defaults to POINTPOINT_PDF_TEXT_MAX_PAGES or 0.",
+    )
     parser.add_argument(
         "--include-books",
         default="",

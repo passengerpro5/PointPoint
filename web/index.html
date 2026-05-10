@@ -5,29 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>指指点点 PointPoint</title>
     <link rel="icon" type="image/svg+xml" href="./assets/pointpoint-logo.svg">
-    <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="./styles.css?v=20260510-quick-anchor">
   </head>
-  <body>
+  <body class="projects-mode">
     <div id="app" class="app-shell">
       <header class="brandbar">
-        <button id="brandHome" class="brand-lockup" type="button" aria-label="PointPoint home">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 120 86" role="img">
-              <path class="pointpoint-fold" d="M22 7h57L44.5 41.5 10 76V19c0-6.63 5.37-12 12-12Z"></path>
-              <path class="pointpoint-wedge" d="M10 76l34.5-34.5L79 76Z"></path>
-              <path class="pointpoint-edge" d="M98 31v31"></path>
-              <circle class="pointpoint-node" cx="98" cy="31" r="7"></circle>
-              <circle class="pointpoint-node" cx="98" cy="62" r="7"></circle>
-            </svg>
-          </span>
-          <span class="brand-name">PointPoint</span>
-        </button>
-
-        <div class="account-chip">
-          <span class="avatar-button" aria-label="User avatar">N</span>
-          <span class="account-name">朱尼克</span>
-          <span class="plan-pill">自由的</span>
+        <div class="brand-left">
+          <button id="brandHome" class="brand-lockup" type="button" aria-label="返回主页">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 120 86" role="img">
+                <path class="pointpoint-fold" d="M22 7h57L44.5 41.5 10 76V19c0-6.63 5.37-12 12-12Z"></path>
+                <path class="pointpoint-wedge" d="M10 76l34.5-34.5L79 76Z"></path>
+                <path class="pointpoint-edge" d="M98 31v31"></path>
+                <circle class="pointpoint-node" cx="98" cy="31" r="7"></circle>
+                <circle class="pointpoint-node" cx="98" cy="62" r="7"></circle>
+              </svg>
+            </span>
+            <span class="brand-name">PointPoint</span>
+          </button>
+          <button id="backToProjects" class="icon-button brand-home-button" type="button" aria-label="返回主页">
+            <span data-icon="home"></span>
+          </button>
         </div>
+
       </header>
 
       <main id="projectsView" class="projects-view" aria-label="Projects">
@@ -41,83 +41,41 @@
                 <span data-icon="plus"></span>
                 New Project
               </button>
-              <button class="figma-square-button" type="button" aria-label="Filter projects">
-                <span data-icon="filter"></span>
-              </button>
             </div>
           </div>
 
           <section class="project-board" aria-label="Project files">
-            <div class="project-filterbar">
-              <div></div>
-              <div class="project-filter-actions">
-                <button type="button">All files <span data-icon="chevron-up"></span></button>
-                <button type="button">Last modified <span data-icon="chevron-up"></span></button>
-                <button type="button" class="active" aria-label="Grid view"><span data-icon="folder"></span></button>
-                <button type="button" aria-label="List view"><span data-icon="file"></span></button>
-              </div>
-            </div>
             <div class="project-card-grid">
-              <button class="project-card" type="button" data-open-workspace>
-                <span class="project-preview preview-dark">
-                  <strong>病理学<br>知识图谱</strong>
-                  <em>PointPoint demo</em>
+              <article class="project-card" role="button" tabindex="0" data-open-workspace>
+                <button class="project-card-icon favorite" type="button" aria-label="收藏项目" aria-pressed="false">
+                  <span data-icon="star"></span>
+                </button>
+                <span class="project-preview graph-overview-preview is-loading" data-graph-preview data-preview-book="病理学" aria-label="病理学知识图谱总览图">
+                  <span class="graph-preview-loading">加载图谱总览</span>
                 </span>
                 <span class="project-card-meta">
                   <span class="project-file-icon blue"><span data-icon="folder"></span></span>
                   <span><strong>病理学</strong><em>Edited just now</em></span>
                 </span>
-              </button>
-              <button class="project-card" type="button" data-open-workspace>
-                <span class="project-preview preview-graph">
-                  <span class="mini-graph-dot main"></span>
-                  <span class="mini-graph-dot d1"></span>
-                  <span class="mini-graph-dot d2"></span>
-                  <span class="mini-graph-dot d3"></span>
-                  <span class="mini-graph-line l1"></span>
-                  <span class="mini-graph-line l2"></span>
-                  <span class="mini-graph-line l3"></span>
+                <button class="project-card-icon delete" type="button" aria-label="删除项目">
+                  <span data-icon="trash"></span>
+                </button>
+              </article>
+              <article class="project-card" role="button" tabindex="0" data-open-workspace>
+                <button class="project-card-icon favorite" type="button" aria-label="收藏项目" aria-pressed="false">
+                  <span data-icon="star"></span>
+                </button>
+                <span class="project-preview graph-overview-preview is-loading" data-graph-preview data-preview-book="*" aria-label="局部解剖学与病理学知识图谱总览图">
+                  <span class="graph-preview-loading">加载图谱总览</span>
                 </span>
                 <span class="project-card-meta">
                   <span class="project-file-icon purple"><span data-icon="sparkles"></span></span>
                   <span><strong>局部解剖学 + 病理学</strong><em>Edited 21 hours ago</em></span>
                 </span>
-              </button>
-              <button class="project-card" type="button" data-open-workspace>
-                <span class="project-preview preview-light">
-                  <strong>Integration<br>Review</strong>
-                  <em>Teacher feedback board</em>
-                </span>
-                <span class="project-card-meta">
-                  <span class="project-file-icon orange"><span data-icon="clipboard"></span></span>
-                  <span><strong>整合审查</strong><em>Edited yesterday</em></span>
-                </span>
-              </button>
-              <button class="project-card" type="button" data-open-workspace>
-                <span class="project-preview preview-map">
-                  <span></span><span></span><span></span><span></span><span></span><span></span>
-                </span>
-                <span class="project-card-meta">
-                  <span class="project-file-icon blue"><span data-icon="file"></span></span>
-                  <span><strong>教材来源</strong><em>Edited 16 days ago</em></span>
-                </span>
-              </button>
-              <button class="project-card" type="button" data-open-workspace>
-                <span class="project-preview preview-blank"></span>
-                <span class="project-card-meta">
-                  <span class="project-file-icon white"><span data-icon="plus"></span></span>
-                  <span><strong>Untitled</strong><em>Edited 1 month ago</em></span>
-                </span>
-              </button>
-              <button class="project-card" type="button" data-open-workspace>
-                <span class="project-preview preview-cluster">
-                  <span></span><span></span><span></span><span></span><span></span>
-                </span>
-                <span class="project-card-meta">
-                  <span class="project-file-icon blue"><span data-icon="link"></span></span>
-                  <span><strong>PointPoint Demo</strong><em>Edited 3 months ago</em></span>
-                </span>
-              </button>
+                <button class="project-card-icon delete" type="button" aria-label="删除项目">
+                  <span data-icon="trash"></span>
+                </button>
+              </article>
             </div>
           </section>
         </div>
@@ -126,77 +84,39 @@
       <main id="workspaceView" class="workspace-view hidden" aria-label="Graph workspace">
         <nav class="graph-toolbar" aria-label="Graph toolbar">
           <div class="toolbar-left">
-            <button id="backToProjects" class="icon-button" type="button" aria-label="Back to projects">
-              <span data-icon="arrow-left"></span>
-            </button>
-            <span class="divider"></span>
             <div class="project-title">
               <strong id="workspaceTitle">病理学</strong>
-              <span id="workspaceCounts">0 nodes · 0 edges</span>
             </div>
-          </div>
-
-          <div class="toolbar-group mode-group" role="group" aria-label="Editing modes">
-            <button class="tool-button active" type="button" data-mode="select">
-              <span data-icon="cursor"></span>
-              选择
-            </button>
-            <button class="tool-button add-node" type="button" data-mode="add">
-              <span data-icon="plus"></span>
-              添加节点
-            </button>
-            <button class="tool-button" type="button" data-mode="connect">
-              <span data-icon="link"></span>
-              连接
-            </button>
           </div>
 
           <label class="search-box" for="nodeSearch">
             <span data-icon="search"></span>
             <input id="nodeSearch" type="search" placeholder="搜索节点...  (Ctrl+F)">
+            <span id="nodeSearchMeta" class="search-meta" aria-live="polite" hidden></span>
           </label>
 
-          <div class="toolbar-group compact" aria-label="History">
-            <button class="icon-button muted" type="button" aria-label="Undo">
-              <span data-icon="undo"></span>
-            </button>
-            <button class="icon-button muted" type="button" aria-label="Redo">
-              <span data-icon="redo"></span>
-            </button>
+          <div class="hierarchy-control" role="group" aria-label="当前显示层级">
+            <span class="hierarchy-label">层级</span>
+            <button class="hierarchy-button" type="button" data-hierarchy-level="core">主干</button>
+            <button class="hierarchy-button" type="button" data-hierarchy-level="topic">主题</button>
+            <button class="hierarchy-button" type="button" data-hierarchy-level="all">全部</button>
+            <span id="hierarchyStatus" class="hierarchy-status" aria-live="polite"></span>
           </div>
 
           <div class="toolbar-spacer"></div>
 
           <div class="toolbar-group right-tools" role="group" aria-label="Project tools">
-            <button id="importButton" class="tool-button" type="button">
-              <span data-icon="import"></span>
-              进口
-            </button>
-            <button id="documentsButton" class="tool-button active-orange" type="button">
-              <span data-icon="file"></span>
-              文件
-            </button>
-            <button id="reviewButton" class="tool-button" type="button">
-              <span data-icon="clipboard"></span>
-              审查
-            </button>
-            <span class="divider"></span>
             <button id="exportButton" class="icon-button" type="button" aria-label="导出">
               <span data-icon="download"></span>
             </button>
             <button id="forceButton" class="tool-button" type="button">
-              <span data-icon="atom"></span>
-              力量
-            </button>
-            <span class="divider"></span>
-            <button class="zoom-label" type="button">100%</button>
-            <button class="icon-button" type="button" aria-label="Fullscreen">
-              <span data-icon="maximize"></span>
+              <span data-icon="layout"></span>
+              布局
             </button>
           </div>
         </nav>
 
-        <div class="workspace-grid left-collapsed" id="workspaceGrid">
+        <div class="workspace-grid left-collapsed right-collapsed" id="workspaceGrid">
           <aside id="knowledgeDirectory" class="knowledge-directory" aria-label="知识目录">
             <button id="directoryRail" class="directory-rail" type="button" aria-label="展开知识目录" aria-expanded="false" aria-controls="directoryContent">
               <span class="directory-rail-arrow" data-icon="chevron-right"></span>
@@ -207,10 +127,11 @@
 
           <section class="canvas-pane" aria-label="Graph canvas">
             <div id="graphStage" class="graph-stage" aria-label="G6 knowledge graph"></div>
+            <div id="graphLegend" class="graph-legend hidden" aria-label="图谱编码说明"></div>
             <div id="emptyGraph" class="empty-graph">
               <div class="plus-tile"><span data-icon="plus"></span></div>
               <h2>空图</h2>
-              <p id="emptyGraphHint">点击工具栏中的“添加节点”开始构建图表。</p>
+              <p id="emptyGraphHint">上传教材后生成图谱，或在下方直接提问查看带证据的回答。</p>
             </div>
             <div id="connectToast" class="connect-toast hidden">单击目标节点即可从病理学连接</div>
             <button id="manualNode" class="manual-node hidden" type="button" aria-label="病理学 node">
@@ -224,9 +145,9 @@
                 <span data-icon="chevron-down"></span>
               </button>
               <div id="quickBody" class="quick-body" aria-hidden="true">
-                <textarea id="quickText" placeholder="输入教材整合问题，PointPoint 将用 RAG 返回带证据的回答..."></textarea>
+                <div id="quickMessages" class="quick-messages" aria-live="polite"></div>
+                <textarea id="quickText" placeholder="我想知道：这两个教材里对某个概念的解释有什么不同？哪些内容应该合并、保留，哪些适合放进课堂重点？"></textarea>
                 <div class="quick-footer">
-                  <span id="charCount">0 / 100,000 chars</span>
                   <button id="extractButton" class="extract-button" type="button" disabled>
                     <span data-icon="sparkles"></span>
                     <span class="extract-label">怎么说</span>
@@ -236,9 +157,18 @@
             </section>
           </section>
 
-          <aside id="rightPane" class="right-pane documents-pane" aria-label="Documents"></aside>
+          <aside id="rightPane" class="right-pane" aria-label="Details"></aside>
         </div>
       </main>
+
+      <input id="globalFileInput" class="visually-hidden" type="file" multiple accept=".pdf,.docx,.txt,.md,application/pdf,text/plain">
+
+      <div id="globalDropOverlay" class="global-drop-overlay hidden" aria-hidden="true">
+        <div class="global-drop-card">
+          <span data-icon="upload"></span>
+          <strong>拖拽到此处增加文件或文件夹</strong>
+        </div>
+      </div>
 
       <div id="addNodeModal" class="modal-layer hidden" aria-hidden="true">
         <form id="addNodeForm" class="add-node-modal" aria-label="添加节点">
@@ -293,11 +223,11 @@
       </div>
 
       <div id="forceMenu" class="popover-menu force-popover hidden" role="menu">
-        <h3>布局算法</h3>
-        <button type="button" class="active"><span data-icon="atom"></span><strong>力量</strong><em>基于物理的力导向</em></button>
-        <button type="button"><span class="radio-dot"></span><strong>圆圈</strong><em>将节点排列成圆圈</em></button>
-        <button type="button"><span data-icon="folder"></span><strong>网格</strong><em>行和列</em></button>
-        <button type="button"><span data-icon="link"></span><strong>层级式</strong><em>树状自上而下</em></button>
+        <h3>图谱视图</h3>
+        <button type="button" class="active" data-graph-view="force"><span data-icon="layout"></span><strong>力导向</strong><em>拖拽节点生成待复核决策</em></button>
+        <button type="button" data-graph-view="hierarchy"><span data-icon="link"></span><strong>层级图</strong><em>主干 / 主题 / 证据</em></button>
+        <button type="button" data-graph-view="matrix"><span data-icon="folder"></span><strong>矩阵热力图</strong><em>关系密度一眼看清</em></button>
+        <button type="button" data-graph-view="flow"><span data-icon="clipboard"></span><strong>决策流</strong><em>merge / keep / remove</em></button>
       </div>
 
     </div>
@@ -306,6 +236,6 @@
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
     <script src="https://unpkg.com/@floating-ui/core@1.6.9/dist/floating-ui.core.umd.min.js"></script>
     <script src="https://unpkg.com/@floating-ui/dom@1.6.13/dist/floating-ui.dom.umd.min.js"></script>
-    <script src="./app.js" defer></script>
+    <script src="./app.js?v=20260510-quick-anchor" defer></script>
   </body>
 </html>

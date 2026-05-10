@@ -1,12 +1,12 @@
 project:
   name: "浙大极速黑客松"
-  stage: "P0 Production API Service"
+  stage: "P0 Submission Stabilization"
   created: "2026-05-09"
   last_updated: "2026-05-10"
 current:
   goal: "Build for the official AI full-stack hackathon prompt: a multi-textbook discipline knowledge integration agent."
-  focus: "PointPoint is now a generic textbook-to-knowledge-graph product with a production-shaped FastAPI backend: upload API, background graph-generation tasks, SQLite persistence, per-user project scoping, public read-only demo, API-backed RAG, and persisted teacher feedback. The first local case remains 局部解剖学 + 病理学."
-  next_action: "Human-authenticate GitHub and the chosen deploy platform, push only allowed files, deploy the Docker/FastAPI service through Render/Railway/Fly, attach persistent storage for /app/runtime if uploads must survive restarts, and smoke-test the public URL."
+  focus: "PointPoint now has a production-shaped FastAPI backend, private two-book payload, enriched decision proofs, FTS5/alias/RRF citation retrieval, upload/task/RAG/feedback smoke evidence, raw/chunked large-upload accept-and-store paths with a 1536MiB default limit, project-level retrieval and section-summary artifacts, a public-safe synthetic demo with graph/content compression below 30%, pytest RAG regression tests, a current-case integration report, explicit 整合/RAG/对话/报告 UI entries, Docker Compose build/run evidence on local Docker Desktop 4.72.0, an optional no-key-safe model/Judge plugin layer, and a public Cloudflare Tunnel deployment at https://point.passengerpro5.shop/."
+  next_action: "Keep the PointPoint/cloudflared LaunchAgents and optional Docker Compose container healthy as needed, run a representative >826MB upload plus graph-generation smoke before claiming 1GB-class analysis, then commit/push only allowed files and decide whether to migrate from local Cloudflare Tunnel to a managed always-on host with object storage/auth."
 memory:
   source_of_truth:
     - AGENTS.md
@@ -26,5 +26,8 @@ risks:
     - "Do not push provided textbook PDFs, extracted textbook chunks, raw image assets, or generated image inventories to a public GitHub repository unless the organizers explicitly allow redistribution."
     - "Reference KB is broad public-web research, not a literal guarantee of zero missed private/internal hackathon cases."
     - "MedReason Atlas should be treated only as a partial component source; the official product shape is broader textbook integration/compression."
-    - "Current production API service has local smoke evidence but is not yet public-GitHub/public-deployed."
+    - "Current production API service is publicly reachable through Cloudflare Tunnel at https://point.passengerpro5.shop/, but it still depends on this Mac and local runtime storage."
     - "The graph UI currently loads AntV G6 from a CDN; public demos need network/CDN availability or vendored fallback."
+    - "Public synthetic demo is now richer and safe, but public deployment/browser evidence still needs to be recorded after push/deploy."
+    - "FTS5/alias retrieval has a deterministic front-matter/noise fix covered by RAG regression fixtures; replace with live embedding/reranker/LLM judge when model credentials are available."
+    - "Large-file accept-and-store is implemented with raw/chunked upload and 1536MiB default limit, but final 1GB-class graph generation on deployment remains unproven until a representative large-file smoke passes."

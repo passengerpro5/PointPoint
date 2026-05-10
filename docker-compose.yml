@@ -1,0 +1,37 @@
+name: pointpoint
+
+services:
+  pointpoint:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: pointpoint-api:local
+    environment:
+      PORT: "8000"
+      POINTPOINT_RUNTIME_DIR: /app/runtime
+      POINTPOINT_DB_PATH: /app/runtime/pointpoint.sqlite3
+      POINTPOINT_DEFAULT_PAYLOAD: /app/web/data/pointpoint_public_demo.json
+      POINTPOINT_MAX_UPLOAD_BYTES: 1536MiB
+      POINTPOINT_UPLOAD_PREFLIGHT_OVERHEAD_BYTES: 8MiB
+      POINTPOINT_UPLOAD_CHUNK_BYTES: 32MiB
+      POINTPOINT_PDF_TEXT_MAX_PAGES: "0"
+      POINTPOINT_PDF_IMAGE_MAX_PAGES: "120"
+      POINTPOINT_PDF_IMAGE_MAX_RECORDS: "300"
+      POINTPOINT_PDF_IMAGE_ASSETS_ENABLED: "0"
+    ports:
+      - "8000:8000"
+    volumes:
+      - pointpoint-runtime:/app/runtime
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5).read()"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  pointpoint-runtime:

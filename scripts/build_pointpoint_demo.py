@@ -24,6 +24,9 @@ DEFAULT_MANIFEST = Path("data/textbook_manifest.json")
 DEFAULT_IMAGES = Path("data/textbook_images.jsonl")
 DEFAULT_OUTPUT = Path("web/data/pointpoint_demo.json")
 TARGET_RATIO = 0.30
+AUTO_MERGE_CONFIDENCE_THRESHOLD = 0.82
+AUTO_REMOVE_CONFIDENCE_THRESHOLD = 0.80
+TEACHER_REVIEW_CONFIDENCE_THRESHOLD = 0.72
 MAX_EXCERPT_CHARS = 128
 MAX_DEMO_CHUNKS = 48
 MAX_ATOMIC_EXCERPT_CHARS = 96
@@ -50,6 +53,78 @@ GENERIC_STOPWORDS = {
     "pdf",
     "isbn",
     "app",
+    "docs",
+    "readme",
+    "github",
+    "基础",
+    "进阶",
+    "要求",
+    "具体要求",
+    "不同",
+    "方案",
+    "设计",
+    "文件",
+    "文档",
+    "子项",
+    "基础分",
+    "进阶分",
+    "基础满分",
+    "进阶满分",
+    "赛题文档",
+    "全栈极速黑客",
+}
+CURATED_MEDICAL_TITLE_MARKERS = (
+    "病理学",
+    "局部解剖学",
+    "生理学",
+    "解剖学",
+    "医学",
+    "组织胚胎学",
+    "病理生理学",
+)
+CURATED_MEDICAL_BODY_MARKERS = (
+    "炎症",
+    "免疫反应",
+    "休克",
+    "缺氧",
+    "肺炎",
+    "病毒性肝炎",
+    "结核",
+    "水肿",
+)
+GENERIC_TOPIC_PHRASES = (
+    "知识图谱",
+    "跨教材",
+    "教材整合",
+    "去重提纯",
+    "精准问答",
+    "文件上传",
+    "多格式",
+    "解析状态",
+    "可视化",
+    "压缩比",
+    "验收标准",
+    "Agent",
+    "RAG",
+    "Prompt",
+    "Embedding",
+    "Rerank",
+    "向量检索",
+    "混合检索",
+    "架构说明",
+    "整合报告",
+    "教师反馈",
+)
+GENERIC_TOPIC_LABELS = {
+    "agent": "Agent",
+    "rag": "RAG",
+    "prompt": "Prompt",
+    "embedding": "Embedding",
+    "rerank": "Rerank",
+    "api": "API",
+    "github": "GitHub",
+    "readme": "README",
+    "docs": "Docs",
 }
 BOOK_COLORS = [
     "#2563eb",
@@ -508,6 +583,29 @@ def filter_image_records(records: list[dict[str, Any]], allowed_raw_books: set[s
     return [record for record in records if record.get("book") in allowed_raw_books]
 
 
+def should_use_curated_medical_concepts(
+    books: list[dict[str, Any]],
+    chunks: list[dict[str, Any]],
+    include_books: list[str],
+) -> bool:
+    """Limit the legacy medical demo word list to explicit medical textbook cases."""
+    title_text = " ".join(
+        [book.get("title", "") + " " + book.get("rawTitle", "") for book in books] + include_books
+    )
+    if not any(marker in title_text for marker in CURATED_MEDICAL_TITLE_MARKERS):
+        return False
+
+    marker_hits = 0
+    for chunk in chunks:
+        text = chunk.get("text", "")
+        if not text or likely_non_content_chunk(text, int(chunk.get("page", 0))):
+            continue
+        marker_hits += sum(1 for marker in CURATED_MEDICAL_BODY_MARKERS if marker in text)
+        if marker_hits >= 3:
+            return True
+    return False
+
+
 def collect_evidence(chunks: list[dict[str, Any]], specs: tuple[ConceptSpec, ...]) -> dict[str, ConceptEvidence]:
     evidence = {spec.slug: ConceptEvidence(spec=spec) for spec in specs}
 
@@ -577,6 +675,146 @@ def confidence_for(support_books: int, total_books: int, total_hits: int, decisi
     if decision_type == "remove":
         base = 0.84
     return round(min(max(base, 0.50), 0.96), 2)
+
+
+def semantic_relation_for(decision_type: str, support_books: int, total_books: int) -> str:
+    if decision_type == "merge" and support_books > 1:
+        return "same_teaching_concept_across_books"
+    if decision_type == "merge":
+        return "single_book_cluster_for_integrated_view"
+    if decision_type == "keep":
+        if support_books < max(total_books, 1):
+            return "preserve_distinct_or_under_supported_teaching_view"
+        return "preserve_distinct_teaching_view"
+    if decision_type == "remove":
+        return "exclude_low_teaching_value_or_non_content_candidate"
+    return "needs_teacher_review"
+
+
+def teaching_risk_for(decision_type: str, support_books: int, total_books: int, confidence: float) -> dict[str, Any]:
+    risks: list[str] = []
+    level = "low"
+    if decision_type == "merge" and support_books < max(total_books, 1):
+        risks.append("merge decision has incomplete textbook coverage in the current filtered corpus")
+        level = "medium"
+    if decision_type == "keep":
+        risks.append("kept node may duplicate a broader integrated concept unless teacher confirms its teaching role")
+        level = max(level, "medium", key=("low", "medium", "high").index)
+    if decision_type == "remove":
+        risks.append("removed candidate is hidden from the default teaching graph and should remain restorable")
+        level = max(level, "medium", key=("low", "medium", "high").index)
+    if confidence < TEACHER_REVIEW_CONFIDENCE_THRESHOLD:
+        risks.append("confidence is below the automatic acceptance threshold")
+        level = "high"
+    return {
+        "level": level,
+        "requires_teacher_review": level != "low",
+        "reasons": risks or ["low-risk deterministic rule decision with citation support"],
+    }
+
+
+def build_source_support(
+    hits: list[ChunkHit],
+    support_books: list[str],
+    book_map: dict[str, dict[str, Any]],
+    total_hits: int,
+) -> dict[str, Any]:
+    support_book_ids = [book_map[raw]["id"] for raw in support_books]
+    return {
+        "support_book_ids": support_book_ids,
+        "support_book_count": len(support_book_ids),
+        "total_hit_count": total_hits,
+        "source_chunk_ids": [hit.id for hit in hits],
+        "evidence": [
+            {
+                "chunkId": hit.id,
+                "bookId": book_map[hit.book]["id"],
+                "bookTitle": book_map[hit.book]["title"],
+                "page": hit.page,
+                "excerpt": hit.excerpt,
+                "keywords": hit.keywords[:5],
+            }
+            for hit in hits
+        ],
+    }
+
+
+def counter_evidence_for(
+    decision_type: str,
+    support_books: list[str],
+    book_map: dict[str, dict[str, Any]],
+    total_books: int,
+) -> list[dict[str, Any]]:
+    supported = set(support_books)
+    missing_books = [book["title"] for raw, book in sorted(book_map.items()) if raw not in supported]
+    counter: list[dict[str, Any]] = []
+    if decision_type == "merge" and missing_books:
+        counter.append(
+            {
+                "type": "missing_book_support",
+                "description": "当前过滤教材中并非每本书都提供该概念证据，后续 judge 可要求教师确认是否仍合并。",
+                "books": missing_books,
+            }
+        )
+    if decision_type == "keep":
+        counter.append(
+            {
+                "type": "possible_merge_candidate",
+                "description": "该节点可能与更宽泛主题存在重叠；第一阶段按教学入口保护，不做强行合并。",
+            }
+        )
+    if decision_type == "remove":
+        counter.append(
+            {
+                "type": "recoverable_hidden_node",
+                "description": "移除只针对默认图谱视图；若教师认为有教学用途，应可恢复为 keep。",
+            }
+        )
+    return counter
+
+
+def enrich_decision_contract(
+    decision: dict[str, Any],
+    *,
+    decision_type: str,
+    result_node_id: str,
+    hits: list[ChunkHit],
+    support_books: list[str],
+    book_map: dict[str, dict[str, Any]],
+    total_books: int,
+    total_hits: int,
+    rule_id: str,
+) -> dict[str, Any]:
+    confidence = float(decision.get("confidence", 0.0))
+    support = build_source_support(hits, support_books, book_map, total_hits)
+    action = decision_type
+    decision.update(
+        {
+            "action": action,
+            "semantic_relation": semantic_relation_for(decision_type, len(support_books), total_books),
+            "teaching_risk": teaching_risk_for(decision_type, len(support_books), total_books, confidence),
+            "source_support": support,
+            "counter_evidence": counter_evidence_for(decision_type, support_books, book_map, total_books),
+            "decision_proof": {
+                "schema_version": "pointpoint.decision.v1",
+                "rule_id": rule_id,
+                "model_used": False,
+                "deterministic": True,
+                "resultNodeId": result_node_id,
+                "confidence": confidence,
+                "thresholds": {
+                    "auto_merge": AUTO_MERGE_CONFIDENCE_THRESHOLD,
+                    "auto_remove": AUTO_REMOVE_CONFIDENCE_THRESHOLD,
+                    "teacher_review": TEACHER_REVIEW_CONFIDENCE_THRESHOLD,
+                },
+                "support_book_count": len(support_books),
+                "total_book_count": total_books,
+                "total_hit_count": total_hits,
+                "note": "第一阶段合同字段；后续 LLM judge 或 compression optimizer 可替换 proof 生成器。",
+            },
+        }
+    )
+    return decision
 
 
 def concept_candidate_ids(concept: ConceptEvidence, book_map: dict[str, dict[str, Any]]) -> list[str]:
@@ -652,7 +890,17 @@ def build_active_node(
             }
         ],
     }
-    return node, decision
+    return node, enrich_decision_contract(
+        decision,
+        decision_type=decision_type,
+        result_node_id=node["id"],
+        hits=hits,
+        support_books=support_books,
+        book_map=book_map,
+        total_books=total_books,
+        total_hits=concept.total_hits,
+        rule_id=f"concept_spec:{concept.spec.slug}",
+    )
 
 
 def build_removed_nodes_and_decisions(
@@ -695,24 +943,35 @@ def build_removed_nodes_and_decisions(
                 "status": "removed",
             }
         )
+        decision = {
+            "id": f"decision-remove-{slug}",
+            "type": "remove",
+            "resultNodeId": node_id,
+            "affectedNodeIds": concept_candidate_ids(concept, book_map),
+            "sourceBookIds": book_ids,
+            "reason": concept.spec.reason_hint,
+            "confidence": confidence_for(len(support_books), total_books, concept.total_hits, "remove"),
+            "status": "accepted",
+            "feedbackHistory": [
+                {
+                    "by": "demo-teacher",
+                    "action": "remove_noise",
+                    "note": "如教师认为目录或前置信息有教学价值，可恢复为 keep。",
+                }
+            ],
+        }
         decisions.append(
-            {
-                "id": f"decision-remove-{slug}",
-                "type": "remove",
-                "resultNodeId": node_id,
-                "affectedNodeIds": concept_candidate_ids(concept, book_map),
-                "sourceBookIds": book_ids,
-                "reason": concept.spec.reason_hint,
-                "confidence": confidence_for(len(support_books), total_books, concept.total_hits, "remove"),
-                "status": "accepted",
-                "feedbackHistory": [
-                    {
-                        "by": "demo-teacher",
-                        "action": "remove_noise",
-                        "note": "如教师认为目录或前置信息有教学价值，可恢复为 keep。",
-                    }
-                ],
-            }
+            enrich_decision_contract(
+                decision,
+                decision_type="remove",
+                result_node_id=node_id,
+                hits=hits[:2],
+                support_books=support_books,
+                book_map=book_map,
+                total_books=total_books,
+                total_hits=concept.total_hits,
+                rule_id=f"remove_spec:{concept.spec.slug}",
+            )
         )
     return nodes, decisions
 
@@ -739,6 +998,61 @@ def build_edges(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "reason": reason,
             }
         )
+    return edges
+
+
+def build_generic_edges(nodes: list[dict[str, Any]], max_edges: int = 18) -> list[dict[str, Any]]:
+    active_nodes = [node for node in nodes if node.get("status") != "removed"]
+    scored_edges: list[tuple[float, dict[str, Any]]] = []
+    for index, source in enumerate(active_nodes):
+        for target in active_nodes[index + 1 :]:
+            source_chunks = set(source.get("sourceChunkIds") or [])
+            target_chunks = set(target.get("sourceChunkIds") or [])
+            chunk_overlap = len(source_chunks & target_chunks)
+            source_books = set(source.get("bookIds") or [])
+            target_books = set(target.get("bookIds") or [])
+            book_overlap = len(source_books & target_books)
+            page_score = 0.0
+            for left in source.get("pages") or []:
+                for right in target.get("pages") or []:
+                    if left.get("bookId") == right.get("bookId"):
+                        distance = abs(int(left.get("page") or 0) - int(right.get("page") or 0))
+                        if distance <= 2:
+                            page_score = max(page_score, 1.0 - distance * 0.25)
+            score = chunk_overlap * 1.4 + book_overlap * 0.25 + page_score
+            if score <= 0:
+                continue
+            reason = "这些主题在上传教材的相同片段、同书相邻页或同一来源中共同出现。"
+            scored_edges.append(
+                (
+                    score,
+                    {
+                        "source": source["id"],
+                        "target": target["id"],
+                        "type": "co_occurs",
+                        "weight": round(min(0.95, 0.42 + score / 5), 2),
+                        "reason": reason,
+                    },
+                )
+            )
+    scored_edges.sort(key=lambda item: (-item[0], item[1]["source"], item[1]["target"]))
+    edges = [edge for _, edge in scored_edges[:max_edges]]
+    if edges or len(active_nodes) < 2:
+        return edges
+
+    ordered = sorted(active_nodes, key=lambda node: (-float(node.get("importance", 0)), node.get("label", "")))
+    for source, target in zip(ordered, ordered[1:]):
+        edges.append(
+            {
+                "source": source["id"],
+                "target": target["id"],
+                "type": "related_topic",
+                "weight": 0.5,
+                "reason": "上传教材中的高频主题按重要性相邻展示，供教师进一步确认关系类型。",
+            }
+        )
+        if len(edges) >= max_edges:
+            break
     return edges
 
 
@@ -941,20 +1255,39 @@ def build_generic_topic_nodes(
     max_topics: int = 8,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     domain_terms = {keyword for spec in CONCEPTS for keyword in spec.keywords}
-    counts = Counter(
-        keyword
-        for point in knowledge_points
-        for keyword in point.get("keywords", [])
-        if keyword not in domain_terms and len(keyword) >= 2
-    )
+    term_to_points: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for point in knowledge_points:
+        seen_terms: set[str] = set()
+        keywords = point.get("keywords", [])
+        for keyword in keywords:
+            term = str(keyword).strip()
+            if term in domain_terms or term in GENERIC_STOPWORDS or len(term) < 2:
+                continue
+            seen_terms.add(term)
+        point_text = " ".join(
+            [
+                str(point.get("label", "")),
+                str(point.get("excerpt", "")),
+                " ".join(str(keyword) for keyword in keywords),
+            ]
+        )
+        point_text_lower = point_text.lower()
+        for phrase in GENERIC_TOPIC_PHRASES:
+            needle = phrase.lower()
+            if needle in point_text_lower:
+                seen_terms.add(needle if phrase.isascii() else phrase)
+        for term in seen_terms:
+            term_to_points[term].append(point)
+    counts = Counter({term: len(points) for term, points in term_to_points.items()})
     nodes = []
     decisions = []
     for term, count in counts.most_common(max_topics * 3):
         if len(nodes) >= max_topics:
             break
-        if term in existing_labels:
+        display_label = GENERIC_TOPIC_LABELS.get(term, term)
+        if term in existing_labels or display_label in existing_labels:
             continue
-        points = [point for point in knowledge_points if term in point.get("keywords", [])]
+        points = term_to_points.get(term, [])
         if len(points) < 3:
             continue
         by_book: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -985,7 +1318,7 @@ def build_generic_topic_nodes(
         nodes.append(
             {
                 "id": node_id,
-                "label": term,
+                "label": display_label,
                 "type": "generic_topic",
                 "conceptType": "generic_topic",
                 "bookIds": book_ids,
@@ -1001,25 +1334,71 @@ def build_generic_topic_nodes(
                 "status": "merged" if decision_type == "merge" else "kept",
             }
         )
-        decisions.append(
-            {
-                "id": f"decision-topic-{stable_atomic_id(term)}",
-                "type": decision_type,
-                "resultNodeId": node_id,
-                "affectedNodeIds": [f"atomic-topic-{point['id']}" for point in selected_points],
-                "sourceBookIds": book_ids,
-                "reason": f"通用教材主题“{term}”在原子知识点中高频出现，系统自动聚合为可教学主题节点。",
-                "confidence": round(min(0.9, 0.58 + math.log10(count + 1) / 6), 2),
-                "status": "accepted",
-                "feedbackHistory": [
+        confidence = round(min(0.9, 0.58 + math.log10(count + 1) / 6), 2)
+        support_raw_books = [
+            raw for raw, book in sorted(book_map.items()) if book["id"] in set(book_ids)
+        ]
+        decision = {
+            "id": f"decision-topic-{stable_atomic_id(term)}",
+            "type": decision_type,
+            "resultNodeId": node_id,
+            "affectedNodeIds": [f"atomic-topic-{point['id']}" for point in selected_points],
+            "sourceBookIds": book_ids,
+            "reason": f"通用教材主题“{display_label}”在原子知识点中高频出现，系统自动聚合为可教学主题节点。",
+            "confidence": confidence,
+            "status": "accepted",
+            "feedbackHistory": [
+                {
+                    "by": "demo-teacher",
+                    "action": "generic_topic_cluster",
+                    "note": "该节点来自通用关键词聚合，不依赖医学固定词表。",
+                }
+            ],
+            "action": decision_type,
+            "semantic_relation": semantic_relation_for(decision_type, len(book_ids), len(book_map)),
+            "teaching_risk": teaching_risk_for(decision_type, len(book_ids), len(book_map), confidence),
+            "source_support": {
+                "support_book_ids": book_ids,
+                "support_book_count": len(book_ids),
+                "total_hit_count": count,
+                "source_chunk_ids": source_chunk_ids,
+                "evidence": [
                     {
-                        "by": "demo-teacher",
-                        "action": "generic_topic_cluster",
-                        "note": "该节点来自通用关键词聚合，不依赖医学固定词表。",
+                        "chunkId": point["sourceChunkId"],
+                        "bookId": point["bookId"],
+                        "bookTitle": point["bookTitle"],
+                        "page": point["page"],
+                        "excerpt": point["excerpt"],
+                        "keywords": point.get("keywords", [])[:5],
                     }
+                    for point in selected_points
                 ],
-            }
-        )
+            },
+            "counter_evidence": counter_evidence_for(
+                decision_type,
+                support_raw_books,
+                book_map,
+                len(book_map),
+            ),
+            "decision_proof": {
+                "schema_version": "pointpoint.decision.v1",
+                "rule_id": "generic_topic_cluster",
+                "model_used": False,
+                "deterministic": True,
+                "resultNodeId": node_id,
+                "confidence": confidence,
+                "thresholds": {
+                    "auto_merge": AUTO_MERGE_CONFIDENCE_THRESHOLD,
+                    "auto_remove": AUTO_REMOVE_CONFIDENCE_THRESHOLD,
+                    "teacher_review": TEACHER_REVIEW_CONFIDENCE_THRESHOLD,
+                },
+                "support_book_count": len(book_ids),
+                "total_book_count": len(book_map),
+                "total_hit_count": count,
+                "note": "第一阶段通用关键词聚合合同字段；后续可由 LLM judge 复核。",
+            },
+        }
+        decisions.append(decision)
     return nodes, decisions
 
 
@@ -1047,12 +1426,16 @@ def build_report(
     chunk_payloads: list[dict[str, Any]],
     atomic_stats: dict[str, Any],
     selected_book_titles: list[str],
+    compression_policy: dict[str, Any],
 ) -> dict[str, Any]:
     active = [node for node in nodes if node["status"] != "removed"]
     removed = [node for node in nodes if node["status"] == "removed"]
-    merge_count = sum(1 for decision in decisions if decision["type"] == "merge")
-    keep_count = sum(1 for decision in decisions if decision["type"] == "keep")
-    remove_count = sum(1 for decision in decisions if decision["type"] == "remove")
+    merge_count = sum(1 for decision in decisions if (decision.get("action") or decision["type"]) == "merge")
+    keep_count = sum(1 for decision in decisions if (decision.get("action") or decision["type"]) == "keep")
+    remove_count = sum(1 for decision in decisions if (decision.get("action") or decision["type"]) == "remove")
+    review_count = sum(
+        1 for decision in decisions if decision.get("teaching_risk", {}).get("requires_teacher_review")
+    )
 
     def citation_for(keyword: str) -> dict[str, Any] | None:
         for chunk in chunk_payloads:
@@ -1065,17 +1448,16 @@ def build_report(
         return None
 
     cases = []
-    for label, focus in (("炎症", "跨书合并"), ("休克", "机制链"), ("病毒性肝炎", "专题保留")):
-        node = next((item for item in active if item["label"] == label), None)
-        if not node:
-            continue
-        citation = citation_for(label) or citation_for(node["label"][:2])
+    for index, node in enumerate(sorted(active, key=lambda item: (-float(item.get("importance", 0)), item["label"]))[:3]):
+        label = node["label"]
+        focus = ("高频主题", "关系入口", "专题保留")[min(index, 2)]
+        citation = citation_for(label) or citation_for(str(label)[:2])
         cases.append(
             {
                 "title": f"{label}: {focus}",
                 "decision": node["status"],
                 "nodeId": node["id"],
-                "teachingUse": "用于课堂上追问不同教材的定义、机制、疾病场景和页码证据。",
+                "teachingUse": "用于课堂上追问该主题在教材中的定义、要求、上下文和页码证据。",
                 "citation": citation,
             }
         )
@@ -1088,7 +1470,9 @@ def build_report(
         "bullets": [
             f"当前案例教材 {len(selected_book_titles)} 本：{'、'.join(selected_book_titles)}。",
             f"原始单书候选节点 {stats['original_nodes']} 个，集成后有效节点 {stats['integrated_nodes']} 个，图谱压缩比 {stats['graph_compression_ratio']:.2f}。",
-            f"自动决策包含 merge {merge_count} 条、keep {keep_count} 条、remove {remove_count} 条，教师反馈入口保留在 feedbackHistory。",
+            f"自动决策包含 merge {merge_count} 条、keep {keep_count} 条、remove {remove_count} 条；其中 {review_count} 条按 teaching_risk 标记为建议教师复核。",
+            f"压缩 policy 目标比率 {compression_policy['target_ratio']:.2f}；auto merge 阈值 {compression_policy['auto_thresholds']['merge_confidence']:.2f}，auto remove 阈值 {compression_policy['auto_thresholds']['remove_confidence']:.2f}。",
+            "第一阶段未调用外部模型；decision_proof 记录的是确定性规则、证据计数、阈值和待接入 judge 的合同位置。",
             f"原子层包含知识点 {atomic_stats['knowledge_points']} 条、图片节点 {atomic_stats['image_figures']} 个，图片默认只公开 metadata。",
             f"RAG 只暴露 {len(chunk_payloads)} 条短摘录，避免把完整教材正文复制进前端数据包。",
             f"内容摘录压缩比 {stats['content_compression_ratio']:.4f}，低于目标 {stats['target_ratio']:.2f}。",
@@ -1098,8 +1482,63 @@ def build_report(
             "merge 只合并同主题教学节点，不删除来源书名、页码和短摘录。",
             "keep 保留高价值单书视角，适合教师强调结构、发育或具体疾病专题。",
             "remove 仅移除出版元数据、扫码提示、目录索引等低教学价值候选项。",
+            "前置知识、图片证据、teacher locked 节点默认受保护；teacher hidden 节点只从默认视图隐藏而非硬删除。",
             "所有自动决策都带 confidence 和 feedbackHistory，前端可让教师改写决策状态。",
         ],
+    }
+
+
+def build_compression_policy(
+    nodes: list[dict[str, Any]],
+    decisions: list[dict[str, Any]],
+) -> dict[str, Any]:
+    protected_node_ids = [
+        node["id"]
+        for node in nodes
+        if node.get("conceptType") in {"structure", "development"} or node.get("type") == "image_figure"
+    ]
+    teacher_locked_node_ids = [
+        node["id"]
+        for node in nodes
+        if node.get("status") == "kept" or node.get("conceptType") in {"structure", "development"}
+    ]
+    teacher_hidden_node_ids = [node["id"] for node in nodes if node.get("status") == "removed"]
+    remove_decision_ids = [
+        decision["id"] for decision in decisions if (decision.get("action") or decision.get("type")) == "remove"
+    ]
+    return {
+        "schema_version": "pointpoint.compression_policy.v1",
+        "target_ratio": TARGET_RATIO,
+        "auto_thresholds": {
+            "merge_confidence": AUTO_MERGE_CONFIDENCE_THRESHOLD,
+            "remove_confidence": AUTO_REMOVE_CONFIDENCE_THRESHOLD,
+            "teacher_review_confidence_below": TEACHER_REVIEW_CONFIDENCE_THRESHOLD,
+            "max_default_graph_ratio": TARGET_RATIO,
+        },
+        "protect": {
+            "prerequisite_knowledge": True,
+            "image_evidence": True,
+            "source_citations": True,
+            "protected_node_ids": protected_node_ids,
+        },
+        "teacher_overrides": {
+            "locked_node_ids": teacher_locked_node_ids,
+            "hidden_node_ids": teacher_hidden_node_ids,
+            "hidden_decision_ids": remove_decision_ids,
+            "hidden_nodes_are_recoverable": True,
+        },
+        "optimizer_contract": {
+            "allowed_actions": ["merge", "keep", "remove"],
+            "must_preserve_fields": [
+                "type",
+                "action",
+                "resultNodeId",
+                "source_support",
+                "decision_proof",
+            ],
+            "model_required": False,
+            "notes": "第一阶段只定义压缩约束；后续 optimizer 可在不破坏旧前端字段的前提下重排决策。",
+        },
     }
 
 
@@ -1118,13 +1557,18 @@ def build_payload(
     image_records = filter_image_records(read_image_records(images_path), allowed_raw_books)
     total_source_chars = sum(int(chunk.get("char_count") or len(chunk.get("text", ""))) for chunk in chunks)
 
-    concept_evidence = collect_evidence(chunks, CONCEPTS)
+    knowledge_points = build_atomic_knowledge_points(chunks, book_map)
+    image_figures = build_image_figures(image_records, book_map, knowledge_points)
+    atomic_edges = build_atomic_edges(knowledge_points, image_figures)
+    use_curated_medical_concepts = should_use_curated_medical_concepts(books, chunks, include_books)
+
+    concept_evidence = collect_evidence(chunks, CONCEPTS) if use_curated_medical_concepts else {}
     remove_evidence = collect_evidence(chunks, REMOVE_SPECS)
 
     demo_chunks: dict[str, dict[str, Any]] = {}
     active_nodes = []
     decisions = []
-    selected_concepts = top_concepts(concept_evidence)
+    selected_concepts = top_concepts(concept_evidence) if use_curated_medical_concepts else []
 
     for concept in selected_concepts:
         node, decision = build_active_node(concept, book_map, demo_chunks, len(books))
@@ -1137,9 +1581,6 @@ def build_payload(
     nodes = active_nodes + removed_nodes
     decisions.extend(remove_decisions)
 
-    knowledge_points = build_atomic_knowledge_points(chunks, book_map)
-    image_figures = build_image_figures(image_records, book_map, knowledge_points)
-    atomic_edges = build_atomic_edges(knowledge_points, image_figures)
     generic_nodes, generic_decisions = build_generic_topic_nodes(
         knowledge_points,
         book_map,
@@ -1149,7 +1590,7 @@ def build_payload(
     )
     nodes.extend(generic_nodes)
     decisions.extend(generic_decisions)
-    graph_edges = build_edges(nodes)
+    graph_edges = build_edges(nodes) if use_curated_medical_concepts else build_generic_edges(nodes)
 
     original_nodes = sum(len(concept.hits_by_book) for concept in concept_evidence.values())
     original_nodes += sum(len(concept.hits_by_book) for concept in remove_evidence.values())
@@ -1205,24 +1646,65 @@ def build_payload(
             "shorten excerpts or chunk count before final publication."
         )
 
+    compression_policy = build_compression_policy(nodes, decisions)
+    selected_titles = [book["title"] for book in books]
+    top_labels = [
+        node["label"]
+        for node in sorted(
+            [item for item in nodes if item.get("status") != "removed"],
+            key=lambda item: (-float(item.get("importance", 0)), item.get("label", "")),
+        )[:3]
+    ]
+    if use_curated_medical_concepts:
+        test_case_name = "局部解剖学 + 病理学首版案例"
+        test_case_purpose = "用两本结构差异明显的教材验证通用解析、原子知识点、图片节点、图谱聚合和可追溯引用链路。"
+        compression_method = (
+            "keyword-grounded textbook concept extraction -> per-book candidate nodes -> "
+            "cross-book merge/keep/remove decisions; only short citation excerpts are exported"
+        )
+        suggested_questions = [
+            "局部解剖学和病理学在结构位置与病变机制上如何互补？",
+            "炎症在病理学中有哪些原文证据？",
+            "解剖定位相关知识点有哪些？请给出页码证据。",
+            "哪些节点被自动移除？教师是否应该恢复其中某些内容？",
+            "当前案例中有哪些图片节点和同页知识点相邻？",
+        ]
+    else:
+        title_scope = "、".join(selected_titles) or "当前上传教材"
+        test_case_name = f"{title_scope} 通用上传案例"
+        test_case_purpose = "按上传文件正文直接抽取高频主题、证据片段和共现关系，不套用任何固定学科演示词表。"
+        compression_method = (
+            "uploaded-content atomic knowledge extraction -> generic topic clustering -> "
+            "co-occurrence graph edges; only short citation excerpts are exported"
+        )
+        suggested_questions = [
+            f"{label}在当前上传 PDF 中有哪些原文证据？" for label in top_labels
+        ] or [f"{title_scope} 的核心要求是什么？"]
+        suggested_questions.extend(
+            [
+                "当前图谱节点分别来自哪些页码和片段？",
+                "哪些主题适合合并、保留或移除？请给出理由。",
+            ]
+        )
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "product": {
             "name": "PointPoint",
             "positioning": "可以输入任意教材并自动生成知识图谱的通用产品。",
             "domainAgnostic": True,
-            "currentTestCaseOnly": True,
+            "currentTestCaseOnly": use_curated_medical_concepts,
         },
         "inputScope": {
             "mode": "filtered_case" if include_books else "all_available_books",
             "includeBooks": include_books,
-            "selectedBooks": [book["title"] for book in books],
+            "selectedBooks": selected_titles,
             "sourceDirectory": "textbooks/",
+            "curatedMedicalConcepts": use_curated_medical_concepts,
         },
         "testCase": {
-            "name": "局部解剖学 + 病理学首版案例",
-            "purpose": "用两本结构差异明显的教材验证通用解析、原子知识点、图片节点、图谱聚合和可追溯引用链路。",
-            "books": [book["title"] for book in books],
+            "name": test_case_name,
+            "purpose": test_case_purpose,
+            "books": selected_titles,
         },
         "granularity": {
             "defaultGraphLayer": "integrated",
@@ -1231,10 +1713,9 @@ def build_payload(
             "imageRule": "每个 pypdf 可枚举的 PDF image object 生成一个 image_figure 节点；公开 payload 默认 metadata only。",
             "publicCopyrightBoundary": "不默认导出或公开教材原图和完整教材正文。",
         },
-        "compression_method": (
-            "keyword-grounded textbook concept extraction -> per-book candidate nodes -> "
-            "cross-book merge/keep/remove decisions; only short citation excerpts are exported"
-        ),
+        "compression_method": compression_method,
+        "compressionPolicy": compression_policy,
+        "compression_policy": compression_policy,
         "books": books,
         "chunks": chunk_payloads,
         "graph": {
@@ -1260,13 +1741,7 @@ def build_payload(
             "decisions": decisions,
         },
         "rag": {
-            "suggestedQuestions": [
-                "局部解剖学和病理学在结构位置与病变机制上如何互补？",
-                "炎症在病理学中有哪些原文证据？",
-                "解剖定位相关知识点有哪些？请给出页码证据。",
-                "哪些节点被自动移除？教师是否应该恢复其中某些内容？",
-                "当前案例中有哪些图片节点和同页知识点相邻？",
-            ]
+            "suggestedQuestions": suggested_questions[:5]
         },
         "report": build_report(
             nodes,
@@ -1274,7 +1749,8 @@ def build_payload(
             stats,
             chunk_payloads,
             atomic_stats,
-            [book["title"] for book in books],
+            selected_titles,
+            compression_policy,
         ),
     }
     return payload

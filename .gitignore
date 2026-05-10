@@ -11,6 +11,9 @@ data/textbook_manifest*.json
 data/textbook_images*.jsonl
 data/textbook_images_manifest*.json
 data/textbook_image_assets/
+data/retrieval_index*.sqlite
+data/retrieval_index*.sqlite-*
+data/retrieval_aliases*.json
 web/data/pointpoint_demo.json
 !web/data/pointpoint_public_demo.json
 
@@ -24,7 +27,9 @@ uploads/
 tmp/
 temp/
 *.sqlite
+*.sqlite-*
 *.sqlite3
+*.sqlite3-*
 *.db
 *.db-*
 *.duckdb
@@ -62,6 +67,8 @@ build/
 .vite/
 coverage/
 .cache/
+.playwright-cli/
+test-results/
 __pycache__/
 *.pyc
 .DS_Store

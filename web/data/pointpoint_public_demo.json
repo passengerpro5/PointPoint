@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-05-10T00:00:00+00:00",
+  "generated_at": "2026-05-10T06:48:55+00:00",
   "product": {
     "name": "PointPoint",
     "positioning": "可以输入任意教材并自动生成知识图谱的通用产品。",
@@ -9,13 +9,21 @@
   "inputScope": {
     "mode": "public_synthetic_demo",
     "includeBooks": [],
-    "selectedBooks": ["Knowledge Graph Primer", "Teaching Workflow Primer"],
+    "selectedBooks": [
+      "结构导论合成教材",
+      "机制导论合成教材",
+      "教学整合合成教材"
+    ],
     "sourceDirectory": "runtime/uploads/"
   },
   "testCase": {
     "name": "公开合成演示",
     "purpose": "用于公开 GitHub 和公网部署的默认样例，不包含教材原文、PDF 或图片 bytes。",
-    "books": ["Knowledge Graph Primer", "Teaching Workflow Primer"]
+    "books": [
+      "结构导论合成教材",
+      "机制导论合成教材",
+      "教学整合合成教材"
+    ]
   },
   "granularity": {
     "defaultGraphLayer": "integrated",
@@ -25,166 +33,1659 @@
     "publicCopyrightBoundary": "公开样例只包含合成文本和图片 metadata，不包含教材原文、PDF 或图片 bytes。"
   },
   "compression_method": "synthetic public sample; production projects are generated from uploaded runtime files",
+  "compressionPolicy": {
+    "schema_version": "pointpoint.compression_policy.v1",
+    "target_ratio": 0.3,
+    "auto_thresholds": {
+      "merge_confidence": 0.82,
+      "remove_confidence": 0.8,
+      "teacher_review_confidence_below": 0.78,
+      "max_default_graph_ratio": 0.3
+    },
+    "protect": {
+      "prerequisite_knowledge": true,
+      "image_evidence": true,
+      "source_citations": true,
+      "protected_node_ids": [
+        "concept-source-trace",
+        "concept-teacher-review",
+        "concept-image-metadata"
+      ]
+    },
+    "teacher_overrides": {
+      "locked_node_ids": [
+        "concept-structure-position",
+        "concept-semantic-relation",
+        "concept-teacher-review",
+        "removed-frontmatter-noise",
+        "concept-image-metadata"
+      ],
+      "hidden_node_ids": [
+        "removed-frontmatter-noise"
+      ],
+      "hidden_decision_ids": [
+        "decision-remove-frontmatter-noise"
+      ],
+      "hidden_nodes_are_recoverable": true
+    },
+    "optimizer_contract": {
+      "allowed_actions": [
+        "merge",
+        "keep",
+        "remove"
+      ],
+      "must_preserve_fields": [
+        "type",
+        "action",
+        "resultNodeId",
+        "source_support",
+        "decision_proof"
+      ],
+      "model_required": false,
+      "notes": "Public demo uses synthetic deterministic decisions; private projects can attach embedding/reranker/LLM judge outputs."
+    }
+  },
+  "compression_policy": {
+    "schema_version": "pointpoint.compression_policy.v1",
+    "target_ratio": 0.3,
+    "auto_thresholds": {
+      "merge_confidence": 0.82,
+      "remove_confidence": 0.8,
+      "teacher_review_confidence_below": 0.78,
+      "max_default_graph_ratio": 0.3
+    },
+    "protect": {
+      "prerequisite_knowledge": true,
+      "image_evidence": true,
+      "source_citations": true,
+      "protected_node_ids": [
+        "concept-source-trace",
+        "concept-teacher-review",
+        "concept-image-metadata"
+      ]
+    },
+    "teacher_overrides": {
+      "locked_node_ids": [
+        "concept-structure-position",
+        "concept-semantic-relation",
+        "concept-teacher-review",
+        "removed-frontmatter-noise",
+        "concept-image-metadata"
+      ],
+      "hidden_node_ids": [
+        "removed-frontmatter-noise"
+      ],
+      "hidden_decision_ids": [
+        "decision-remove-frontmatter-noise"
+      ],
+      "hidden_nodes_are_recoverable": true
+    },
+    "optimizer_contract": {
+      "allowed_actions": [
+        "merge",
+        "keep",
+        "remove"
+      ],
+      "must_preserve_fields": [
+        "type",
+        "action",
+        "resultNodeId",
+        "source_support",
+        "decision_proof"
+      ],
+      "model_required": false,
+      "notes": "Public demo uses synthetic deterministic decisions; private projects can attach embedding/reranker/LLM judge outputs."
+    }
+  },
   "books": [
     {
-      "id": "book-01",
-      "title": "Knowledge Graph Primer",
-      "rawTitle": "Knowledge Graph Primer",
-      "pages": 1,
-      "chunks": 2,
+      "id": "book-structure",
+      "title": "结构导论合成教材",
+      "rawTitle": "Synthetic Structure Primer",
+      "pages": 36,
+      "chunks": 4,
       "color": "#2563eb"
     },
     {
-      "id": "book-02",
-      "title": "Teaching Workflow Primer",
-      "rawTitle": "Teaching Workflow Primer",
-      "pages": 1,
-      "chunks": 2,
+      "id": "book-mechanism",
+      "title": "机制导论合成教材",
+      "rawTitle": "Synthetic Mechanism Primer",
+      "pages": 42,
+      "chunks": 4,
       "color": "#ea580c"
+    },
+    {
+      "id": "book-teaching",
+      "title": "教学整合合成教材",
+      "rawTitle": "Synthetic Teaching Integration Primer",
+      "pages": 28,
+      "chunks": 4,
+      "color": "#16a34a"
     }
   ],
   "chunks": [
     {
-      "id": "sample-chunk-1",
-      "book": "book-01",
-      "bookTitle": "Knowledge Graph Primer",
-      "page": 1,
-      "chapter": "Graph Basics",
-      "excerpt": "A knowledge graph represents concepts as nodes and relationships as edges so that learning material can be searched, reviewed, and reorganized.",
-      "keywords": ["knowledge graph", "nodes", "edges"]
+      "id": "syn-chunk-structure-1",
+      "book": "book-structure",
+      "bookTitle": "结构导论合成教材",
+      "page": 4,
+      "chapter": "第一章 结构定位",
+      "excerpt": "结构定位把器官、组织、层次和邻接关系组织成可检索的空间线索，便于学习者从局部位置回到整体系统。",
+      "keywords": [
+        "结构定位",
+        "空间线索",
+        "邻接关系"
+      ]
     },
     {
-      "id": "sample-chunk-2",
-      "book": "book-02",
-      "bookTitle": "Teaching Workflow Primer",
-      "page": 1,
-      "chapter": "Teacher Review",
-      "excerpt": "A teacher-reviewed workflow keeps automatic merge decisions editable, auditable, and reversible before the graph becomes course material.",
-      "keywords": ["teacher review", "merge", "reversible"]
+      "id": "syn-chunk-structure-2",
+      "book": "book-structure",
+      "bookTitle": "结构导论合成教材",
+      "page": 9,
+      "chapter": "第二章 层次关系",
+      "excerpt": "层次关系说明概念可以从系统、器官、组织到细胞逐级展开，图谱节点需要保留上下位关系。",
+      "keywords": [
+        "层次关系",
+        "上位关系",
+        "下位关系"
+      ]
+    },
+    {
+      "id": "syn-chunk-structure-3",
+      "book": "book-structure",
+      "bookTitle": "结构导论合成教材",
+      "page": 18,
+      "chapter": "第三章 图像证据",
+      "excerpt": "图像证据在公开演示中只保留元数据，生产环境可在私有运行目录中关联原始图片、OCR 和视觉模型分析。",
+      "keywords": [
+        "图像证据",
+        "metadata",
+        "OCR"
+      ]
+    },
+    {
+      "id": "syn-chunk-structure-4",
+      "book": "book-structure",
+      "bookTitle": "结构导论合成教材",
+      "page": 27,
+      "chapter": "第四章 知识定位",
+      "excerpt": "知识定位要求每个教学节点能追溯到来源教材、页码、章节和代表性短摘录。",
+      "keywords": [
+        "来源追溯",
+        "页码",
+        "短摘录"
+      ]
+    },
+    {
+      "id": "syn-chunk-mechanism-1",
+      "book": "book-mechanism",
+      "bookTitle": "机制导论合成教材",
+      "page": 6,
+      "chapter": "第一章 过程机制",
+      "excerpt": "过程机制描述事件的触发、变化、结果和反馈，适合作为跨教材合并后的教学主线。",
+      "keywords": [
+        "过程机制",
+        "触发",
+        "反馈"
+      ]
+    },
+    {
+      "id": "syn-chunk-mechanism-2",
+      "book": "book-mechanism",
+      "bookTitle": "机制导论合成教材",
+      "page": 13,
+      "chapter": "第二章 证据链",
+      "excerpt": "证据链把每个结论连接到来源片段、支持强度、反例缺口和教师复核状态。",
+      "keywords": [
+        "证据链",
+        "支持强度",
+        "反例"
+      ]
+    },
+    {
+      "id": "syn-chunk-mechanism-3",
+      "book": "book-mechanism",
+      "bookTitle": "机制导论合成教材",
+      "page": 24,
+      "chapter": "第三章 相似概念",
+      "excerpt": "相似概念不应直接覆盖；系统需要判断同义、上位、补充、冲突和仅仅相关等语义关系。",
+      "keywords": [
+        "相似概念",
+        "语义关系",
+        "冲突"
+      ]
+    },
+    {
+      "id": "syn-chunk-mechanism-4",
+      "book": "book-mechanism",
+      "bookTitle": "机制导论合成教材",
+      "page": 35,
+      "chapter": "第四章 风险标注",
+      "excerpt": "低置信度合并和可能影响教学顺序的删减必须进入教师待审列表，而不是自动发布。",
+      "keywords": [
+        "风险标注",
+        "低置信度",
+        "教师待审"
+      ]
+    },
+    {
+      "id": "syn-chunk-teaching-1",
+      "book": "book-teaching",
+      "bookTitle": "教学整合合成教材",
+      "page": 5,
+      "chapter": "第一章 教学目标",
+      "excerpt": "教学目标把知识点压缩为可讲授的主线，保留前置知识、核心概念和容易混淆的边界。",
+      "keywords": [
+        "教学目标",
+        "前置知识",
+        "概念边界"
+      ]
+    },
+    {
+      "id": "syn-chunk-teaching-2",
+      "book": "book-teaching",
+      "bookTitle": "教学整合合成教材",
+      "page": 11,
+      "chapter": "第二章 压缩策略",
+      "excerpt": "压缩策略把重复节点合并、把目录类噪声移除、把高风险节点保留给教师复核，目标是不超过原始体量的三成。",
+      "keywords": [
+        "压缩策略",
+        "合并",
+        "三成"
+      ]
+    },
+    {
+      "id": "syn-chunk-teaching-3",
+      "book": "book-teaching",
+      "bookTitle": "教学整合合成教材",
+      "page": 17,
+      "chapter": "第三章 审核闭环",
+      "excerpt": "审核闭环记录教师的 merge、keep 和 remove 反馈，并把反馈写回下一轮图谱生成。",
+      "keywords": [
+        "审核闭环",
+        "merge",
+        "keep",
+        "remove"
+      ]
+    },
+    {
+      "id": "syn-chunk-teaching-4",
+      "book": "book-teaching",
+      "bookTitle": "教学整合合成教材",
+      "page": 22,
+      "chapter": "第四章 报告生成",
+      "excerpt": "报告生成需要说明压缩比例、保留理由、删除理由、证据来源和仍需人工判断的风险。",
+      "keywords": [
+        "报告生成",
+        "压缩比例",
+        "人工判断"
+      ]
     }
   ],
   "graph": {
     "nodes": [
       {
-        "id": "concept-knowledge-graph",
-        "label": "Knowledge Graph",
+        "id": "concept-source-trace",
+        "label": "来源追溯",
         "type": "merged_concept",
-        "conceptType": "generic_topic",
-        "bookIds": ["book-01", "book-02"],
-        "bookTitles": ["Knowledge Graph Primer", "Teaching Workflow Primer"],
-        "pages": [{"bookId": "book-01", "bookTitle": "Knowledge Graph Primer", "page": 1}],
+        "conceptType": "evidence",
+        "bookIds": [
+          "book-structure",
+          "book-mechanism"
+        ],
+        "bookTitles": [
+          "结构导论合成教材",
+          "机制导论合成教材"
+        ],
+        "pages": [
+          {
+            "bookId": "book-structure",
+            "bookTitle": "结构导论合成教材",
+            "page": 27
+          },
+          {
+            "bookId": "book-mechanism",
+            "bookTitle": "机制导论合成教材",
+            "page": 13
+          }
+        ],
+        "frequency": 3,
+        "importance": 0.92,
+        "excerpt": "每个教学节点都应能追溯到来源教材、页码、章节和短摘录。",
+        "sourceChunkIds": [
+          "syn-chunk-structure-4",
+          "syn-chunk-mechanism-2"
+        ],
+        "status": "merged"
+      },
+      {
+        "id": "concept-structure-position",
+        "label": "结构定位",
+        "type": "kept_concept",
+        "conceptType": "concept",
+        "bookIds": [
+          "book-structure"
+        ],
+        "bookTitles": [
+          "结构导论合成教材"
+        ],
+        "pages": [
+          {
+            "bookId": "book-structure",
+            "bookTitle": "结构导论合成教材",
+            "page": 4
+          },
+          {
+            "bookId": "book-structure",
+            "bookTitle": "结构导论合成教材",
+            "page": 9
+          }
+        ],
         "frequency": 2,
-        "importance": 0.86,
-        "excerpt": "A knowledge graph represents concepts as nodes and relationships as edges.",
-        "sourceChunkIds": ["sample-chunk-1"],
+        "importance": 0.84,
+        "excerpt": "结构定位把空间线索和层次关系合并为可导航的知识目录。",
+        "sourceChunkIds": [
+          "syn-chunk-structure-1",
+          "syn-chunk-structure-2"
+        ],
+        "status": "kept"
+      },
+      {
+        "id": "concept-process-mechanism",
+        "label": "过程机制",
+        "type": "merged_concept",
+        "conceptType": "concept",
+        "bookIds": [
+          "book-mechanism",
+          "book-teaching"
+        ],
+        "bookTitles": [
+          "机制导论合成教材",
+          "教学整合合成教材"
+        ],
+        "pages": [
+          {
+            "bookId": "book-mechanism",
+            "bookTitle": "机制导论合成教材",
+            "page": 6
+          },
+          {
+            "bookId": "book-teaching",
+            "bookTitle": "教学整合合成教材",
+            "page": 5
+          }
+        ],
+        "frequency": 2,
+        "importance": 0.9,
+        "excerpt": "过程机制适合作为跨教材合并后的教学主线。",
+        "sourceChunkIds": [
+          "syn-chunk-mechanism-1",
+          "syn-chunk-teaching-1"
+        ],
+        "status": "merged"
+      },
+      {
+        "id": "concept-semantic-relation",
+        "label": "语义关系判断",
+        "type": "kept_concept",
+        "conceptType": "decision",
+        "bookIds": [
+          "book-mechanism"
+        ],
+        "bookTitles": [
+          "机制导论合成教材"
+        ],
+        "pages": [
+          {
+            "bookId": "book-mechanism",
+            "bookTitle": "机制导论合成教材",
+            "page": 24
+          }
+        ],
+        "frequency": 2,
+        "importance": 0.88,
+        "excerpt": "相似概念需要区分同义、上位、补充、冲突和相关。",
+        "sourceChunkIds": [
+          "syn-chunk-mechanism-3"
+        ],
+        "status": "kept"
+      },
+      {
+        "id": "concept-compression-policy",
+        "label": "30% 压缩策略",
+        "type": "merged_concept",
+        "conceptType": "policy",
+        "bookIds": [
+          "book-teaching",
+          "book-mechanism"
+        ],
+        "bookTitles": [
+          "教学整合合成教材",
+          "机制导论合成教材"
+        ],
+        "pages": [
+          {
+            "bookId": "book-teaching",
+            "bookTitle": "教学整合合成教材",
+            "page": 11
+          },
+          {
+            "bookId": "book-mechanism",
+            "bookTitle": "机制导论合成教材",
+            "page": 35
+          }
+        ],
+        "frequency": 3,
+        "importance": 0.94,
+        "excerpt": "压缩策略以三成目标为约束，同时保护高风险教学节点。",
+        "sourceChunkIds": [
+          "syn-chunk-teaching-2",
+          "syn-chunk-mechanism-4"
+        ],
         "status": "merged"
       },
       {
         "id": "concept-teacher-review",
-        "label": "Teacher Review",
+        "label": "教师复核闭环",
         "type": "kept_concept",
         "conceptType": "workflow",
-        "bookIds": ["book-02"],
-        "bookTitles": ["Teaching Workflow Primer"],
-        "pages": [{"bookId": "book-02", "bookTitle": "Teaching Workflow Primer", "page": 1}],
+        "bookIds": [
+          "book-teaching"
+        ],
+        "bookTitles": [
+          "教学整合合成教材"
+        ],
+        "pages": [
+          {
+            "bookId": "book-teaching",
+            "bookTitle": "教学整合合成教材",
+            "page": 17
+          }
+        ],
+        "frequency": 2,
+        "importance": 0.89,
+        "excerpt": "教师反馈会改变 merge、keep、remove 状态并进入下一轮图谱生成。",
+        "sourceChunkIds": [
+          "syn-chunk-teaching-3"
+        ],
+        "status": "kept"
+      },
+      {
+        "id": "concept-image-metadata",
+        "label": "图片元数据证据",
+        "type": "kept_concept",
+        "conceptType": "multimodal",
+        "bookIds": [
+          "book-structure"
+        ],
+        "bookTitles": [
+          "结构导论合成教材"
+        ],
+        "pages": [
+          {
+            "bookId": "book-structure",
+            "bookTitle": "结构导论合成教材",
+            "page": 18
+          }
+        ],
         "frequency": 1,
-        "importance": 0.78,
-        "excerpt": "A teacher-reviewed workflow keeps automatic merge decisions editable.",
-        "sourceChunkIds": ["sample-chunk-2"],
+        "importance": 0.77,
+        "excerpt": "公开演示只展示图片元数据，私有运行目录可以关联原始图片和 OCR/VLM 结果。",
+        "sourceChunkIds": [
+          "syn-chunk-structure-3"
+        ],
+        "status": "kept"
+      },
+      {
+        "id": "concept-report",
+        "label": "整合报告",
+        "type": "kept_concept",
+        "conceptType": "artifact",
+        "bookIds": [
+          "book-teaching"
+        ],
+        "bookTitles": [
+          "教学整合合成教材"
+        ],
+        "pages": [
+          {
+            "bookId": "book-teaching",
+            "bookTitle": "教学整合合成教材",
+            "page": 22
+          }
+        ],
+        "frequency": 1,
+        "importance": 0.8,
+        "excerpt": "整合报告解释压缩比例、保留理由、删除理由和人工判断风险。",
+        "sourceChunkIds": [
+          "syn-chunk-teaching-4"
+        ],
         "status": "kept"
       }
     ],
     "edges": [
       {
-        "id": "edge-review-graph",
+        "id": "edge-trace-policy",
+        "source": "concept-source-trace",
+        "target": "concept-compression-policy",
+        "type": "constrains",
+        "weight": 0.86,
+        "reason": "没有来源证据的压缩决策不能自动发布。"
+      },
+      {
+        "id": "edge-structure-mechanism",
+        "source": "concept-structure-position",
+        "target": "concept-process-mechanism",
+        "type": "complements",
+        "weight": 0.78,
+        "reason": "结构定位提供 where，过程机制提供 why/how。"
+      },
+      {
+        "id": "edge-mechanism-semantic",
+        "source": "concept-process-mechanism",
+        "target": "concept-semantic-relation",
+        "type": "requires",
+        "weight": 0.82,
+        "reason": "跨教材合并需要先判断语义关系。"
+      },
+      {
+        "id": "edge-policy-review",
+        "source": "concept-compression-policy",
+        "target": "concept-teacher-review",
+        "type": "routes_to",
+        "weight": 0.92,
+        "reason": "低置信度或高风险压缩进入教师复核。"
+      },
+      {
+        "id": "edge-image-trace",
+        "source": "concept-image-metadata",
+        "target": "concept-source-trace",
+        "type": "supports",
+        "weight": 0.68,
+        "reason": "图片元数据是来源证据的一部分。"
+      },
+      {
+        "id": "edge-review-report",
         "source": "concept-teacher-review",
-        "target": "concept-knowledge-graph",
-        "type": "governs",
-        "weight": 0.8,
-        "reason": "Teacher review governs graph integration decisions."
+        "target": "concept-report",
+        "type": "updates",
+        "weight": 0.75,
+        "reason": "教师反馈会进入最终报告。"
+      },
+      {
+        "id": "edge-policy-report",
+        "source": "concept-compression-policy",
+        "target": "concept-report",
+        "type": "explains",
+        "weight": 0.84,
+        "reason": "报告需要展示压缩比例和策略。"
+      },
+      {
+        "id": "edge-semantic-policy",
+        "source": "concept-semantic-relation",
+        "target": "concept-compression-policy",
+        "type": "informs",
+        "weight": 0.87,
+        "reason": "语义关系影响 merge/keep/remove。"
+      },
+      {
+        "id": "edge-structure-trace",
+        "source": "concept-structure-position",
+        "target": "concept-source-trace",
+        "type": "anchors",
+        "weight": 0.7,
+        "reason": "空间和层次线索需要页码锚点。"
+      },
+      {
+        "id": "edge-mechanism-review",
+        "source": "concept-process-mechanism",
+        "target": "concept-teacher-review",
+        "type": "requires_review",
+        "weight": 0.72,
+        "reason": "主线改写会影响教学顺序，需要复核。"
       }
     ],
     "layers": {
-      "integrated": {"nodes": 2, "edges": 1},
-      "atomic": {"knowledgePoints": 4, "imageFigures": 1, "edges": 3}
+      "integrated": {
+        "nodes": 8,
+        "edges": 10
+      },
+      "atomic": {
+        "knowledgePoints": 37,
+        "imageFigures": 4,
+        "edges": 41
+      }
     }
   },
   "atomic": {
     "stats": {
-      "knowledge_points": 4,
-      "image_figures": 1,
-      "atomic_edges": 3,
+      "knowledge_points": 37,
+      "image_figures": 4,
+      "atomic_edges": 41,
       "image_payload_policy": "metadata_only",
       "image_inventory_source": "public_synthetic_demo"
     },
     "knowledgePoints": [
-      {"id": "kp-1", "label": "A graph has nodes.", "bookTitle": "Knowledge Graph Primer", "page": 1, "sourceChunkId": "sample-chunk-1", "excerpt": "A knowledge graph represents concepts as nodes."},
-      {"id": "kp-2", "label": "A graph has edges.", "bookTitle": "Knowledge Graph Primer", "page": 1, "sourceChunkId": "sample-chunk-1", "excerpt": "Relationships are represented as edges."},
-      {"id": "kp-3", "label": "Merge decisions must be editable.", "bookTitle": "Teaching Workflow Primer", "page": 1, "sourceChunkId": "sample-chunk-2", "excerpt": "Automatic merge decisions stay editable."},
-      {"id": "kp-4", "label": "Feedback is auditable.", "bookTitle": "Teaching Workflow Primer", "page": 1, "sourceChunkId": "sample-chunk-2", "excerpt": "Feedback creates an auditable revision trail."}
+      {
+        "id": "kp-syn-chunk-structure-1-1",
+        "label": "结构定位：第一章 结构定位",
+        "bookTitle": "结构导论合成教材",
+        "page": 4,
+        "sourceChunkId": "syn-chunk-structure-1",
+        "excerpt": "结构定位把器官、组织、层次和邻接关系组织成可检索的空间线索，便于学习者从局部位置回到整体系统。"
+      },
+      {
+        "id": "kp-syn-chunk-structure-1-2",
+        "label": "空间线索：第一章 结构定位",
+        "bookTitle": "结构导论合成教材",
+        "page": 4,
+        "sourceChunkId": "syn-chunk-structure-1",
+        "excerpt": "结构定位把器官、组织、层次和邻接关系组织成可检索的空间线索，便于学习者从局部位置回到整体系统。"
+      },
+      {
+        "id": "kp-syn-chunk-structure-1-3",
+        "label": "邻接关系：第一章 结构定位",
+        "bookTitle": "结构导论合成教材",
+        "page": 4,
+        "sourceChunkId": "syn-chunk-structure-1",
+        "excerpt": "结构定位把器官、组织、层次和邻接关系组织成可检索的空间线索，便于学习者从局部位置回到整体系统。"
+      },
+      {
+        "id": "kp-syn-chunk-structure-2-1",
+        "label": "层次关系：第二章 层次关系",
+        "bookTitle": "结构导论合成教材",
+        "page": 9,
+        "sourceChunkId": "syn-chunk-structure-2",
+        "excerpt": "层次关系说明概念可以从系统、器官、组织到细胞逐级展开，图谱节点需要保留上下位关系。"
+      },
+      {
+        "id": "kp-syn-chunk-structure-2-2",
+        "label": "上位关系：第二章 层次关系",
+        "bookTitle": "结构导论合成教材",
+        "page": 9,
+        "sourceChunkId": "syn-chunk-structure-2",
+        "excerpt": "层次关系说明概念可以从系统、器官、组织到细胞逐级展开，图谱节点需要保留上下位关系。"
+      },
+      {
+        "id": "kp-syn-chunk-structure-2-3",
+        "label": "下位关系：第二章 层次关系",
+        "bookTitle": "结构导论合成教材",
+        "page": 9,
+        "sourceChunkId": "syn-chunk-structure-2",
+        "excerpt": "层次关系说明概念可以从系统、器官、组织到细胞逐级展开，图谱节点需要保留上下位关系。"
+      },
+      {
+        "id": "kp-syn-chunk-structure-3-1",
+        "label": "图像证据：第三章 图像证据",
+        "bookTitle": "结构导论合成教材",
+        "page": 18,
+        "sourceChunkId": "syn-chunk-structure-3",
+        "excerpt": "图像证据在公开演示中只保留元数据，生产环境可在私有运行目录中关联原始图片、OCR 和视觉模型分析。"
+      },
+      {
+        "id": "kp-syn-chunk-structure-3-2",
+        "label": "metadata：第三章 图像证据",
+        "bookTitle": "结构导论合成教材",
+        "page": 18,
+        "sourceChunkId": "syn-chunk-structure-3",
+        "excerpt": "图像证据在公开演示中只保留元数据，生产环境可在私有运行目录中关联原始图片、OCR 和视觉模型分析。"
+      },
+      {
+        "id": "kp-syn-chunk-structure-3-3",
+        "label": "OCR：第三章 图像证据",
+        "bookTitle": "结构导论合成教材",
+        "page": 18,
+        "sourceChunkId": "syn-chunk-structure-3",
+        "excerpt": "图像证据在公开演示中只保留元数据，生产环境可在私有运行目录中关联原始图片、OCR 和视觉模型分析。"
+      },
+      {
+        "id": "kp-syn-chunk-structure-4-1",
+        "label": "来源追溯：第四章 知识定位",
+        "bookTitle": "结构导论合成教材",
+        "page": 27,
+        "sourceChunkId": "syn-chunk-structure-4",
+        "excerpt": "知识定位要求每个教学节点能追溯到来源教材、页码、章节和代表性短摘录。"
+      },
+      {
+        "id": "kp-syn-chunk-structure-4-2",
+        "label": "页码：第四章 知识定位",
+        "bookTitle": "结构导论合成教材",
+        "page": 27,
+        "sourceChunkId": "syn-chunk-structure-4",
+        "excerpt": "知识定位要求每个教学节点能追溯到来源教材、页码、章节和代表性短摘录。"
+      },
+      {
+        "id": "kp-syn-chunk-structure-4-3",
+        "label": "短摘录：第四章 知识定位",
+        "bookTitle": "结构导论合成教材",
+        "page": 27,
+        "sourceChunkId": "syn-chunk-structure-4",
+        "excerpt": "知识定位要求每个教学节点能追溯到来源教材、页码、章节和代表性短摘录。"
+      },
+      {
+        "id": "kp-syn-chunk-mechanism-1-1",
+        "label": "过程机制：第一章 过程机制",
+        "bookTitle": "机制导论合成教材",
+        "page": 6,
+        "sourceChunkId": "syn-chunk-mechanism-1",
+        "excerpt": "过程机制描述事件的触发、变化、结果和反馈，适合作为跨教材合并后的教学主线。"
+      },
+      {
+        "id": "kp-syn-chunk-mechanism-1-2",
+        "label": "触发：第一章 过程机制",
+        "bookTitle": "机制导论合成教材",
+        "page": 6,
+        "sourceChunkId": "syn-chunk-mechanism-1",
+        "excerpt": "过程机制描述事件的触发、变化、结果和反馈，适合作为跨教材合并后的教学主线。"
+      },
+      {
+        "id": "kp-syn-chunk-mechanism-1-3",
+        "label": "反馈：第一章 过程机制",
+        "bookTitle": "机制导论合成教材",
+        "page": 6,
+        "sourceChunkId": "syn-chunk-mechanism-1",
+        "excerpt": "过程机制描述事件的触发、变化、结果和反馈，适合作为跨教材合并后的教学主线。"
+      },
+      {
+        "id": "kp-syn-chunk-mechanism-2-1",
+        "label": "证据链：第二章 证据链",
+        "bookTitle": "机制导论合成教材",
+        "page": 13,
+        "sourceChunkId": "syn-chunk-mechanism-2",
+        "excerpt": "证据链把每个结论连接到来源片段、支持强度、反例缺口和教师复核状态。"
+      },
+      {
+        "id": "kp-syn-chunk-mechanism-2-2",
+        "label": "支持强度：第二章 证据链",
+        "bookTitle": "机制导论合成教材",
+        "page": 13,
+        "sourceChunkId": "syn-chunk-mechanism-2",
+        "excerpt": "证据链把每个结论连接到来源片段、支持强度、反例缺口和教师复核状态。"
+      },
+      {
+        "id": "kp-syn-chunk-mechanism-2-3",
+        "label": "反例：第二章 证据链",
+        "bookTitle": "机制导论合成教材",
+        "page": 13,
+        "sourceChunkId": "syn-chunk-mechanism-2",
+        "excerpt": "证据链把每个结论连接到来源片段、支持强度、反例缺口和教师复核状态。"
+      },
+      {
+        "id": "kp-syn-chunk-mechanism-3-1",
+        "label": "相似概念：第三章 相似概念",
+        "bookTitle": "机制导论合成教材",
+        "page": 24,
+        "sourceChunkId": "syn-chunk-mechanism-3",
+        "excerpt": "相似概念不应直接覆盖；系统需要判断同义、上位、补充、冲突和仅仅相关等语义关系。"
+      },
+      {
+        "id": "kp-syn-chunk-mechanism-3-2",
+        "label": "语义关系：第三章 相似概念",
+        "bookTitle": "机制导论合成教材",
+        "page": 24,
+        "sourceChunkId": "syn-chunk-mechanism-3",
+        "excerpt": "相似概念不应直接覆盖；系统需要判断同义、上位、补充、冲突和仅仅相关等语义关系。"
+      },
+      {
+        "id": "kp-syn-chunk-mechanism-3-3",
+        "label": "冲突：第三章 相似概念",
+        "bookTitle": "机制导论合成教材",
+        "page": 24,
+        "sourceChunkId": "syn-chunk-mechanism-3",
+        "excerpt": "相似概念不应直接覆盖；系统需要判断同义、上位、补充、冲突和仅仅相关等语义关系。"
+      },
+      {
+        "id": "kp-syn-chunk-mechanism-4-1",
+        "label": "风险标注：第四章 风险标注",
+        "bookTitle": "机制导论合成教材",
+        "page": 35,
+        "sourceChunkId": "syn-chunk-mechanism-4",
+        "excerpt": "低置信度合并和可能影响教学顺序的删减必须进入教师待审列表，而不是自动发布。"
+      },
+      {
+        "id": "kp-syn-chunk-mechanism-4-2",
+        "label": "低置信度：第四章 风险标注",
+        "bookTitle": "机制导论合成教材",
+        "page": 35,
+        "sourceChunkId": "syn-chunk-mechanism-4",
+        "excerpt": "低置信度合并和可能影响教学顺序的删减必须进入教师待审列表，而不是自动发布。"
+      },
+      {
+        "id": "kp-syn-chunk-mechanism-4-3",
+        "label": "教师待审：第四章 风险标注",
+        "bookTitle": "机制导论合成教材",
+        "page": 35,
+        "sourceChunkId": "syn-chunk-mechanism-4",
+        "excerpt": "低置信度合并和可能影响教学顺序的删减必须进入教师待审列表，而不是自动发布。"
+      },
+      {
+        "id": "kp-syn-chunk-teaching-1-1",
+        "label": "教学目标：第一章 教学目标",
+        "bookTitle": "教学整合合成教材",
+        "page": 5,
+        "sourceChunkId": "syn-chunk-teaching-1",
+        "excerpt": "教学目标把知识点压缩为可讲授的主线，保留前置知识、核心概念和容易混淆的边界。"
+      },
+      {
+        "id": "kp-syn-chunk-teaching-1-2",
+        "label": "前置知识：第一章 教学目标",
+        "bookTitle": "教学整合合成教材",
+        "page": 5,
+        "sourceChunkId": "syn-chunk-teaching-1",
+        "excerpt": "教学目标把知识点压缩为可讲授的主线，保留前置知识、核心概念和容易混淆的边界。"
+      },
+      {
+        "id": "kp-syn-chunk-teaching-1-3",
+        "label": "概念边界：第一章 教学目标",
+        "bookTitle": "教学整合合成教材",
+        "page": 5,
+        "sourceChunkId": "syn-chunk-teaching-1",
+        "excerpt": "教学目标把知识点压缩为可讲授的主线，保留前置知识、核心概念和容易混淆的边界。"
+      },
+      {
+        "id": "kp-syn-chunk-teaching-2-1",
+        "label": "压缩策略：第二章 压缩策略",
+        "bookTitle": "教学整合合成教材",
+        "page": 11,
+        "sourceChunkId": "syn-chunk-teaching-2",
+        "excerpt": "压缩策略把重复节点合并、把目录类噪声移除、把高风险节点保留给教师复核，目标是不超过原始体量的三成。"
+      },
+      {
+        "id": "kp-syn-chunk-teaching-2-2",
+        "label": "合并：第二章 压缩策略",
+        "bookTitle": "教学整合合成教材",
+        "page": 11,
+        "sourceChunkId": "syn-chunk-teaching-2",
+        "excerpt": "压缩策略把重复节点合并、把目录类噪声移除、把高风险节点保留给教师复核，目标是不超过原始体量的三成。"
+      },
+      {
+        "id": "kp-syn-chunk-teaching-2-3",
+        "label": "三成：第二章 压缩策略",
+        "bookTitle": "教学整合合成教材",
+        "page": 11,
+        "sourceChunkId": "syn-chunk-teaching-2",
+        "excerpt": "压缩策略把重复节点合并、把目录类噪声移除、把高风险节点保留给教师复核，目标是不超过原始体量的三成。"
+      },
+      {
+        "id": "kp-syn-chunk-teaching-3-1",
+        "label": "审核闭环：第三章 审核闭环",
+        "bookTitle": "教学整合合成教材",
+        "page": 17,
+        "sourceChunkId": "syn-chunk-teaching-3",
+        "excerpt": "审核闭环记录教师的 merge、keep 和 remove 反馈，并把反馈写回下一轮图谱生成。"
+      },
+      {
+        "id": "kp-syn-chunk-teaching-3-2",
+        "label": "merge：第三章 审核闭环",
+        "bookTitle": "教学整合合成教材",
+        "page": 17,
+        "sourceChunkId": "syn-chunk-teaching-3",
+        "excerpt": "审核闭环记录教师的 merge、keep 和 remove 反馈，并把反馈写回下一轮图谱生成。"
+      },
+      {
+        "id": "kp-syn-chunk-teaching-3-3",
+        "label": "keep：第三章 审核闭环",
+        "bookTitle": "教学整合合成教材",
+        "page": 17,
+        "sourceChunkId": "syn-chunk-teaching-3",
+        "excerpt": "审核闭环记录教师的 merge、keep 和 remove 反馈，并把反馈写回下一轮图谱生成。"
+      },
+      {
+        "id": "kp-syn-chunk-teaching-3-4",
+        "label": "remove：第三章 审核闭环",
+        "bookTitle": "教学整合合成教材",
+        "page": 17,
+        "sourceChunkId": "syn-chunk-teaching-3",
+        "excerpt": "审核闭环记录教师的 merge、keep 和 remove 反馈，并把反馈写回下一轮图谱生成。"
+      },
+      {
+        "id": "kp-syn-chunk-teaching-4-1",
+        "label": "报告生成：第四章 报告生成",
+        "bookTitle": "教学整合合成教材",
+        "page": 22,
+        "sourceChunkId": "syn-chunk-teaching-4",
+        "excerpt": "报告生成需要说明压缩比例、保留理由、删除理由、证据来源和仍需人工判断的风险。"
+      },
+      {
+        "id": "kp-syn-chunk-teaching-4-2",
+        "label": "压缩比例：第四章 报告生成",
+        "bookTitle": "教学整合合成教材",
+        "page": 22,
+        "sourceChunkId": "syn-chunk-teaching-4",
+        "excerpt": "报告生成需要说明压缩比例、保留理由、删除理由、证据来源和仍需人工判断的风险。"
+      },
+      {
+        "id": "kp-syn-chunk-teaching-4-3",
+        "label": "人工判断：第四章 报告生成",
+        "bookTitle": "教学整合合成教材",
+        "page": 22,
+        "sourceChunkId": "syn-chunk-teaching-4",
+        "excerpt": "报告生成需要说明压缩比例、保留理由、删除理由、证据来源和仍需人工判断的风险。"
+      }
     ],
     "imageFigures": [
       {
-        "id": "fig-1",
-        "label": "Knowledge Graph Primer p.1 image 1",
-        "bookTitle": "Knowledge Graph Primer",
-        "page": 1,
+        "id": "fig-syn-1",
+        "label": "合成图像元数据 1",
+        "bookTitle": "结构导论合成教材",
+        "page": 18,
         "imageIndex": 1,
         "width": 1200,
         "height": 800,
-        "format": "synthetic",
+        "format": "synthetic_metadata",
         "byteSize": 0,
-        "publicPayload": "metadata_only"
+        "publicPayload": "metadata_only",
+        "asset_status": "not_in_public_payload"
+      },
+      {
+        "id": "fig-syn-2",
+        "label": "合成图像元数据 2",
+        "bookTitle": "结构导论合成教材",
+        "page": 19,
+        "imageIndex": 2,
+        "width": 960,
+        "height": 720,
+        "format": "synthetic_metadata",
+        "byteSize": 0,
+        "publicPayload": "metadata_only",
+        "asset_status": "not_in_public_payload"
+      },
+      {
+        "id": "fig-syn-3",
+        "label": "合成图像元数据 3",
+        "bookTitle": "结构导论合成教材",
+        "page": 21,
+        "imageIndex": 3,
+        "width": 1440,
+        "height": 900,
+        "format": "synthetic_metadata",
+        "byteSize": 0,
+        "publicPayload": "metadata_only",
+        "asset_status": "not_in_public_payload"
+      },
+      {
+        "id": "fig-syn-4",
+        "label": "合成图像元数据 4",
+        "bookTitle": "结构导论合成教材",
+        "page": 23,
+        "imageIndex": 4,
+        "width": 1280,
+        "height": 960,
+        "format": "synthetic_metadata",
+        "byteSize": 0,
+        "publicPayload": "metadata_only",
+        "asset_status": "not_in_public_payload"
       }
     ],
     "edges": [
-      {"source": "kp-1", "target": "concept-knowledge-graph", "type": "belongs_to_concept"},
-      {"source": "kp-2", "target": "concept-knowledge-graph", "type": "belongs_to_concept"},
-      {"source": "fig-1", "target": "kp-1", "type": "same_page_evidence"}
+      {
+        "source": "kp-syn-chunk-structure-1-1",
+        "target": "concept-source-trace",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-structure-1-2",
+        "target": "concept-structure-position",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-structure-1-3",
+        "target": "concept-process-mechanism",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-structure-2-1",
+        "target": "concept-semantic-relation",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-structure-2-2",
+        "target": "concept-compression-policy",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-structure-2-3",
+        "target": "concept-teacher-review",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-structure-3-1",
+        "target": "concept-image-metadata",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-structure-3-2",
+        "target": "concept-report",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-structure-3-3",
+        "target": "concept-source-trace",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-structure-4-1",
+        "target": "concept-structure-position",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-structure-4-2",
+        "target": "concept-process-mechanism",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-structure-4-3",
+        "target": "concept-semantic-relation",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-mechanism-1-1",
+        "target": "concept-compression-policy",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-mechanism-1-2",
+        "target": "concept-teacher-review",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-mechanism-1-3",
+        "target": "concept-image-metadata",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-mechanism-2-1",
+        "target": "concept-report",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-mechanism-2-2",
+        "target": "concept-source-trace",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-mechanism-2-3",
+        "target": "concept-structure-position",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-mechanism-3-1",
+        "target": "concept-process-mechanism",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-mechanism-3-2",
+        "target": "concept-semantic-relation",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-mechanism-3-3",
+        "target": "concept-compression-policy",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-mechanism-4-1",
+        "target": "concept-teacher-review",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-mechanism-4-2",
+        "target": "concept-image-metadata",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-mechanism-4-3",
+        "target": "concept-report",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-teaching-1-1",
+        "target": "concept-source-trace",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-teaching-1-2",
+        "target": "concept-structure-position",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-teaching-1-3",
+        "target": "concept-process-mechanism",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-teaching-2-1",
+        "target": "concept-semantic-relation",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-teaching-2-2",
+        "target": "concept-compression-policy",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-teaching-2-3",
+        "target": "concept-teacher-review",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-teaching-3-1",
+        "target": "concept-image-metadata",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-teaching-3-2",
+        "target": "concept-report",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-teaching-3-3",
+        "target": "concept-source-trace",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-teaching-3-4",
+        "target": "concept-structure-position",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-teaching-4-1",
+        "target": "concept-process-mechanism",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-teaching-4-2",
+        "target": "concept-semantic-relation",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "kp-syn-chunk-teaching-4-3",
+        "target": "concept-compression-policy",
+        "type": "belongs_to_concept"
+      },
+      {
+        "source": "fig-syn-1",
+        "target": "concept-image-metadata",
+        "type": "same_page_evidence"
+      },
+      {
+        "source": "fig-syn-2",
+        "target": "concept-image-metadata",
+        "type": "same_page_evidence"
+      },
+      {
+        "source": "fig-syn-3",
+        "target": "concept-image-metadata",
+        "type": "same_page_evidence"
+      },
+      {
+        "source": "fig-syn-4",
+        "target": "concept-image-metadata",
+        "type": "same_page_evidence"
+      }
     ]
   },
   "integration": {
     "stats": {
-      "original_nodes": 5,
-      "integrated_nodes": 2,
-      "graph_compression_ratio": 0.4,
-      "content_compression_ratio": 0.2,
-      "target_ratio": 0.3
+      "original_nodes": 32,
+      "integrated_nodes": 8,
+      "removed_nodes": 24,
+      "graph_compression_ratio": 0.25,
+      "content_compression_ratio": 0.2927,
+      "target_ratio": 0.3,
+      "target_met": true,
+      "teacher_review_required": 4
     },
     "decisions": [
       {
-        "id": "decision-sample-merge",
+        "id": "decision-merge-source-trace",
+        "title": "合并来源追溯规则",
         "type": "merge",
-        "resultNodeId": "concept-knowledge-graph",
-        "affectedNodeIds": ["kp-1", "kp-2"],
-        "sourceBookIds": ["book-01"],
-        "reason": "两个原子知识点共同描述知识图谱的基本结构，可聚合为一个教学节点。",
-        "confidence": 0.88,
+        "action": "merge",
+        "semantic_relation": "同义",
+        "resultNodeId": "concept-source-trace",
+        "affectedNodeIds": [
+          "kp-source-1",
+          "kp-source-2",
+          "kp-source-3"
+        ],
+        "sourceBookIds": [
+          "book-structure",
+          "book-mechanism"
+        ],
+        "reason": "来源教材、页码、章节和短摘录共同构成一个证据追溯规则。",
+        "confidence": 0.91,
         "status": "accepted",
+        "teacherStatus": "accepted",
+        "teaching_risk": {
+          "level": "low",
+          "requires_teacher_review": false,
+          "reason": "证据覆盖充足"
+        },
+        "source_support": {
+          "books": [
+            {
+              "id": "book-structure",
+              "title": "结构导论合成教材"
+            },
+            {
+              "id": "book-mechanism",
+              "title": "机制导论合成教材"
+            }
+          ],
+          "evidence_ids": [
+            "kp-source-1",
+            "kp-source-2",
+            "kp-source-3"
+          ],
+          "coverage": 0.94,
+          "relation": "同义",
+          "notes": "Public synthetic support record; private projects use textbook chunk ids."
+        },
+        "counter_evidence": [],
+        "decision_proof": {
+          "method": "synthetic_policy_rule",
+          "target_ratio": 0.3,
+          "threshold": 0.8,
+          "confidence": 0.91,
+          "evidence_count": 3,
+          "teacher_review_required": false
+        },
         "feedbackHistory": []
       },
       {
-        "id": "decision-sample-keep",
+        "id": "decision-keep-structure",
+        "title": "保留结构定位",
         "type": "keep",
-        "resultNodeId": "concept-teacher-review",
-        "affectedNodeIds": ["kp-3", "kp-4"],
-        "sourceBookIds": ["book-02"],
-        "reason": "教师审阅是工作流治理能力，应保留为独立节点。",
-        "confidence": 0.82,
+        "action": "keep",
+        "semantic_relation": "前置知识",
+        "resultNodeId": "concept-structure-position",
+        "affectedNodeIds": [
+          "kp-structure-1",
+          "kp-structure-2"
+        ],
+        "sourceBookIds": [
+          "book-structure"
+        ],
+        "reason": "结构定位是理解后续机制主线的前置节点。",
+        "confidence": 0.84,
+        "status": "needs_review",
+        "teacherStatus": "pending",
+        "teaching_risk": {
+          "level": "medium",
+          "requires_teacher_review": true,
+          "reason": "影响教学顺序或边界"
+        },
+        "source_support": {
+          "books": [
+            {
+              "id": "book-structure",
+              "title": "结构导论合成教材"
+            }
+          ],
+          "evidence_ids": [
+            "kp-structure-1",
+            "kp-structure-2"
+          ],
+          "coverage": 0.74,
+          "relation": "前置知识",
+          "notes": "Public synthetic support record; private projects use textbook chunk ids."
+        },
+        "counter_evidence": [
+          {
+            "type": "needs_teacher_boundary_check",
+            "description": "合成演示标记为需要教师确认的边界或教学顺序问题。"
+          }
+        ],
+        "decision_proof": {
+          "method": "synthetic_policy_rule",
+          "target_ratio": 0.3,
+          "threshold": 0.8,
+          "confidence": 0.84,
+          "evidence_count": 2,
+          "teacher_review_required": true
+        },
+        "feedbackHistory": []
+      },
+      {
+        "id": "decision-merge-mechanism",
+        "title": "合并过程机制主线",
+        "type": "merge",
+        "action": "merge",
+        "semantic_relation": "互补",
+        "resultNodeId": "concept-process-mechanism",
+        "affectedNodeIds": [
+          "kp-mechanism-1",
+          "kp-teaching-1"
+        ],
+        "sourceBookIds": [
+          "book-mechanism",
+          "book-teaching"
+        ],
+        "reason": "过程机制和教学目标互补，可合并为跨书主线。",
+        "confidence": 0.88,
         "status": "accepted",
+        "teacherStatus": "accepted",
+        "teaching_risk": {
+          "level": "low",
+          "requires_teacher_review": false,
+          "reason": "证据覆盖充足"
+        },
+        "source_support": {
+          "books": [
+            {
+              "id": "book-mechanism",
+              "title": "机制导论合成教材"
+            },
+            {
+              "id": "book-teaching",
+              "title": "教学整合合成教材"
+            }
+          ],
+          "evidence_ids": [
+            "kp-mechanism-1",
+            "kp-teaching-1"
+          ],
+          "coverage": 0.82,
+          "relation": "互补",
+          "notes": "Public synthetic support record; private projects use textbook chunk ids."
+        },
+        "counter_evidence": [],
+        "decision_proof": {
+          "method": "synthetic_policy_rule",
+          "target_ratio": 0.3,
+          "threshold": 0.8,
+          "confidence": 0.88,
+          "evidence_count": 2,
+          "teacher_review_required": false
+        },
+        "feedbackHistory": []
+      },
+      {
+        "id": "decision-keep-semantic-relation",
+        "title": "保留语义关系判断",
+        "type": "keep",
+        "action": "keep",
+        "semantic_relation": "分类规则",
+        "resultNodeId": "concept-semantic-relation",
+        "affectedNodeIds": [
+          "kp-semantic-1",
+          "kp-semantic-2"
+        ],
+        "sourceBookIds": [
+          "book-mechanism"
+        ],
+        "reason": "语义关系判断会直接影响自动合并边界，应保留。",
+        "confidence": 0.86,
+        "status": "needs_review",
+        "teacherStatus": "pending",
+        "teaching_risk": {
+          "level": "medium",
+          "requires_teacher_review": true,
+          "reason": "影响教学顺序或边界"
+        },
+        "source_support": {
+          "books": [
+            {
+              "id": "book-mechanism",
+              "title": "机制导论合成教材"
+            }
+          ],
+          "evidence_ids": [
+            "kp-semantic-1",
+            "kp-semantic-2"
+          ],
+          "coverage": 0.74,
+          "relation": "分类规则",
+          "notes": "Public synthetic support record; private projects use textbook chunk ids."
+        },
+        "counter_evidence": [
+          {
+            "type": "needs_teacher_boundary_check",
+            "description": "合成演示标记为需要教师确认的边界或教学顺序问题。"
+          }
+        ],
+        "decision_proof": {
+          "method": "synthetic_policy_rule",
+          "target_ratio": 0.3,
+          "threshold": 0.8,
+          "confidence": 0.86,
+          "evidence_count": 2,
+          "teacher_review_required": true
+        },
+        "feedbackHistory": []
+      },
+      {
+        "id": "decision-merge-compression-policy",
+        "title": "合并压缩策略",
+        "type": "merge",
+        "action": "merge",
+        "semantic_relation": "约束合并",
+        "resultNodeId": "concept-compression-policy",
+        "affectedNodeIds": [
+          "kp-policy-1",
+          "kp-policy-2",
+          "kp-risk-1"
+        ],
+        "sourceBookIds": [
+          "book-teaching",
+          "book-mechanism"
+        ],
+        "reason": "30% 目标、噪声删除和高风险复核属于同一压缩策略。",
+        "confidence": 0.93,
+        "status": "accepted",
+        "teacherStatus": "accepted",
+        "teaching_risk": {
+          "level": "low",
+          "requires_teacher_review": false,
+          "reason": "证据覆盖充足"
+        },
+        "source_support": {
+          "books": [
+            {
+              "id": "book-teaching",
+              "title": "教学整合合成教材"
+            },
+            {
+              "id": "book-mechanism",
+              "title": "机制导论合成教材"
+            }
+          ],
+          "evidence_ids": [
+            "kp-policy-1",
+            "kp-policy-2",
+            "kp-risk-1"
+          ],
+          "coverage": 0.94,
+          "relation": "约束合并",
+          "notes": "Public synthetic support record; private projects use textbook chunk ids."
+        },
+        "counter_evidence": [],
+        "decision_proof": {
+          "method": "synthetic_policy_rule",
+          "target_ratio": 0.3,
+          "threshold": 0.8,
+          "confidence": 0.93,
+          "evidence_count": 3,
+          "teacher_review_required": false
+        },
+        "feedbackHistory": []
+      },
+      {
+        "id": "decision-keep-teacher-review",
+        "title": "保留教师复核闭环",
+        "type": "keep",
+        "action": "keep",
+        "semantic_relation": "工作流",
+        "resultNodeId": "concept-teacher-review",
+        "affectedNodeIds": [
+          "kp-review-1",
+          "kp-review-2"
+        ],
+        "sourceBookIds": [
+          "book-teaching"
+        ],
+        "reason": "教师反馈是产品闭环，不应被并入普通报告节点。",
+        "confidence": 0.89,
+        "status": "accepted",
+        "teacherStatus": "accepted",
+        "teaching_risk": {
+          "level": "low",
+          "requires_teacher_review": false,
+          "reason": "证据覆盖充足"
+        },
+        "source_support": {
+          "books": [
+            {
+              "id": "book-teaching",
+              "title": "教学整合合成教材"
+            }
+          ],
+          "evidence_ids": [
+            "kp-review-1",
+            "kp-review-2"
+          ],
+          "coverage": 0.74,
+          "relation": "工作流",
+          "notes": "Public synthetic support record; private projects use textbook chunk ids."
+        },
+        "counter_evidence": [],
+        "decision_proof": {
+          "method": "synthetic_policy_rule",
+          "target_ratio": 0.3,
+          "threshold": 0.8,
+          "confidence": 0.89,
+          "evidence_count": 2,
+          "teacher_review_required": false
+        },
+        "feedbackHistory": []
+      },
+      {
+        "id": "decision-remove-frontmatter-noise",
+        "title": "移除目录类噪声",
+        "type": "remove",
+        "action": "remove",
+        "semantic_relation": "低教学价值",
+        "resultNodeId": "removed-frontmatter-noise",
+        "affectedNodeIds": [
+          "kp-noise-1",
+          "kp-noise-2"
+        ],
+        "sourceBookIds": [
+          "book-teaching"
+        ],
+        "reason": "目录、版权页、出版信息只用于定位，不进入默认教学图谱。",
+        "confidence": 0.81,
+        "status": "needs_review",
+        "teacherStatus": "pending",
+        "teaching_risk": {
+          "level": "medium",
+          "requires_teacher_review": true,
+          "reason": "影响教学顺序或边界"
+        },
+        "source_support": {
+          "books": [
+            {
+              "id": "book-teaching",
+              "title": "教学整合合成教材"
+            }
+          ],
+          "evidence_ids": [
+            "kp-noise-1",
+            "kp-noise-2"
+          ],
+          "coverage": 0.74,
+          "relation": "低教学价值",
+          "notes": "Public synthetic support record; private projects use textbook chunk ids."
+        },
+        "counter_evidence": [
+          {
+            "type": "needs_teacher_boundary_check",
+            "description": "合成演示标记为需要教师确认的边界或教学顺序问题。"
+          }
+        ],
+        "decision_proof": {
+          "method": "synthetic_policy_rule",
+          "target_ratio": 0.3,
+          "threshold": 0.8,
+          "confidence": 0.81,
+          "evidence_count": 2,
+          "teacher_review_required": true
+        },
+        "feedbackHistory": []
+      },
+      {
+        "id": "decision-keep-image-metadata",
+        "title": "保留图片元数据证据",
+        "type": "keep",
+        "action": "keep",
+        "semantic_relation": "多模态证据",
+        "resultNodeId": "concept-image-metadata",
+        "affectedNodeIds": [
+          "fig-syn-1",
+          "fig-syn-2",
+          "fig-syn-3"
+        ],
+        "sourceBookIds": [
+          "book-structure"
+        ],
+        "reason": "公开演示只保留 metadata，但生产项目可挂接 OCR/VLM。",
+        "confidence": 0.76,
+        "status": "needs_review",
+        "teacherStatus": "pending",
+        "teaching_risk": {
+          "level": "medium",
+          "requires_teacher_review": true,
+          "reason": "影响教学顺序或边界"
+        },
+        "source_support": {
+          "books": [
+            {
+              "id": "book-structure",
+              "title": "结构导论合成教材"
+            }
+          ],
+          "evidence_ids": [
+            "fig-syn-1",
+            "fig-syn-2",
+            "fig-syn-3"
+          ],
+          "coverage": 0.86,
+          "relation": "多模态证据",
+          "notes": "Public synthetic support record; private projects use textbook chunk ids."
+        },
+        "counter_evidence": [
+          {
+            "type": "needs_teacher_boundary_check",
+            "description": "合成演示标记为需要教师确认的边界或教学顺序问题。"
+          }
+        ],
+        "decision_proof": {
+          "method": "synthetic_policy_rule",
+          "target_ratio": 0.3,
+          "threshold": 0.8,
+          "confidence": 0.76,
+          "evidence_count": 3,
+          "teacher_review_required": true
+        },
         "feedbackHistory": []
       }
     ]
   },
   "rag": {
-    "suggestedQuestions": ["什么是知识图谱？", "为什么教师反馈需要持久化？"]
+    "suggestedQuestions": [
+      "PointPoint 如何把多本教材压缩到 30% 以内？",
+      "为什么相似概念不能直接合并？",
+      "教师反馈会怎样影响下一轮图谱？"
+    ]
   },
   "report": {
-    "summary": "公开合成演示展示 PointPoint 的生产 API 和图谱交互链路。",
+    "summary": "公开合成演示展示 PointPoint 的图谱、压缩决策、RAG 和教师反馈链路。",
     "bullets": [
       "默认公开样例不包含受版权保护教材内容。",
       "生产项目通过上传文件和后台任务生成私有 artifact。",
-      "教师反馈通过 API 持久化到 SQLite。"
+      "压缩策略、证据链和教师复核字段与私有教材项目保持同一合同。",
+      "教师反馈通过 API 或本地 fallback 写回决策状态。"
     ]
   }
 }

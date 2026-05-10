@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "description": "PointPoint RAG quality regression fixtures for the private two-book payload.",
+  "defaults": {
+    "top_k": 5,
+    "forbidden_front_matter_phrases": [
+      "ISBN",
+      "标准书号",
+      "版权所有",
+      "出版发行",
+      "购书热线",
+      "定价",
+      "责任编辑",
+      "责任校对",
+      "版次",
+      "印次",
+      "第十轮规划教材修订说明",
+      "课程思政",
+      "立德树人",
+      "人民卫生出版社"
+    ],
+    "forbidden_top_n": 3
+  },
+  "cases": [
+    {
+      "id": "inflammation_basic_pathology_changes",
+      "question": "病理学中炎症的基本病理变化有哪些？",
+      "expect": {
+        "allowed_books": ["病理学"],
+        "required_books": ["病理学"],
+        "required_phrases": [
+          {"phrase": "变质", "within_top": 3},
+          {"phrase": "渗出", "within_top": 3},
+          {"phrase": "增生", "within_top": 3}
+        ],
+        "required_page_hints": [
+          {"book": "病理学", "page": 85, "tolerance": 2, "within_top": 3}
+        ],
+        "body_page_preference": [
+          {"book": "病理学", "min_page": 50, "within_top": 3, "min_count": 1}
+        ],
+        "max_forbidden_front_matter_hits": 0
+      }
+    },
+    {
+      "id": "anatomy_pathology_localization_complement",
+      "question": "局部解剖学和病理学如何互补解释炎症或病变的解剖定位？",
+      "expect": {
+        "allowed_books": ["局部解剖学", "病理学"],
+        "required_books": ["局部解剖学", "病理学"],
+        "required_phrases": [
+          {"phrase": "体表标志", "within_top": 5},
+          {"phrase": "毗邻", "within_top": 5},
+          {"phrase": "变质", "within_top": 5}
+        ],
+        "body_page_preference": [
+          {"book": "局部解剖学", "min_page": 20, "within_top": 5, "min_count": 1},
+          {"book": "病理学", "min_page": 50, "within_top": 5, "min_count": 1}
+        ],
+        "max_forbidden_front_matter_hits": 0
+      }
+    },
+    {
+      "id": "necrosis_pathology_evidence",
+      "question": "病理学中坏死的基本概念是什么？",
+      "expect": {
+        "allowed_books": ["病理学"],
+        "required_books": ["病理学"],
+        "required_phrases": [
+          {"phrase": "坏死", "within_top": 3},
+          {"phrase": "细胞", "within_top": 5}
+        ],
+        "required_page_hints": [
+          {"book": "病理学", "page": 45, "tolerance": 4, "within_top": 3}
+        ],
+        "body_page_preference": [
+          {"book": "病理学", "min_page": 35, "within_top": 3, "min_count": 1}
+        ],
+        "max_forbidden_front_matter_hits": 0
+      }
+    },
+    {
+      "id": "local_tissue_reaction_inflammation",
+      "question": "炎症和局部组织反应有什么关系？",
+      "expect": {
+        "required_books": ["病理学"],
+        "required_phrases": [
+          {"phrase": "局部组织", "within_top": 3},
+          {"phrase": "变质", "within_top": 3},
+          {"phrase": "渗出", "within_top": 3}
+        ],
+        "required_page_hints": [
+          {"book": "病理学", "page": 85, "tolerance": 2, "within_top": 3}
+        ],
+        "body_page_preference": [
+          {"book": "病理学", "min_page": 50, "within_top": 3, "min_count": 1}
+        ],
+        "max_forbidden_front_matter_hits": 0
+      }
+    }
+  ]
+}
