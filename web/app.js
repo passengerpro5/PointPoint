@@ -23,10 +23,10 @@
     { id: "all", label: "全部", maxLevel: 3 }
   ];
   const GRAPH_VIEW_MODES = [
-    { id: "force", label: "力导向", description: "可拖拽编辑的主图谱" },
-    { id: "hierarchy", label: "层级图", description: "按主干、主题、证据分层" },
+    { id: "force", label: "力导向图", description: "可拖拽编辑的主图谱" },
+    { id: "tree", label: "树状图", description: "按主干、主题、证据展开" },
     { id: "matrix", label: "矩阵热力图", description: "查看节点关系密度" },
-    { id: "flow", label: "决策流", description: "merge / keep / remove 审核路径" }
+    { id: "sankey", label: "桑基图", description: "merge / keep / remove 去重提纯流向" }
   ];
   const SEVEN_BOOK_STATS = {
     bookCount: 7,
@@ -1126,7 +1126,9 @@
 
   function normalizeGraphViewMode(mode) {
     const value = String(mode || "").trim();
-    return GRAPH_VIEW_MODES.some((item) => item.id === value) ? value : "force";
+    const legacy = { hierarchy: "tree", flow: "sankey" };
+    const nextValue = legacy[value] || value;
+    return GRAPH_VIEW_MODES.some((item) => item.id === nextValue) ? nextValue : "force";
   }
 
   function activeGraphView() {
@@ -3185,15 +3187,15 @@
     els.graphStage.className = `graph-stage visible static-graph-view ${mode}-view`;
     if (mode === "matrix") {
       els.graphStage.innerHTML = renderMatrixView(data);
-    } else if (mode === "flow") {
-      els.graphStage.innerHTML = renderDecisionFlowView(data);
+    } else if (mode === "sankey") {
+      els.graphStage.innerHTML = renderSankeyView(data);
     } else {
-      els.graphStage.innerHTML = renderHierarchyView(data);
+      els.graphStage.innerHTML = renderTreeView(data);
     }
     bindStaticGraphViewEvents();
   }
 
-  function renderHierarchyView(data) {
+  function renderTreeView(data) {
     const nodes = data.nodes;
     const edges = data.edges;
     const width = 1200;
@@ -3236,7 +3238,7 @@
       `;
     }).join("");
     return `
-      <svg class="static-graph-svg hierarchy-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="层级知识图谱">
+      <svg class="static-graph-svg tree-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="树状知识图谱">
         <rect class="static-bg" width="${width}" height="${height}"></rect>
         ${columns.map((column) => `<g class="hierarchy-column"><line x1="${column.x}" y1="76" x2="${column.x}" y2="${height - 56}"></line><text x="${column.x}" y="48">${column.label}</text></g>`).join("")}
         <g>${edgeMarkup}</g>
@@ -3274,7 +3276,7 @@
     `;
   }
 
-  function renderDecisionFlowView() {
+  function renderSankeyView() {
     const decisions = visibleDecisions().slice(0, 10);
     const width = 1200;
     const row = 68;
@@ -3300,9 +3302,9 @@
       `;
     }).join("");
     return `
-      <svg class="static-graph-svg flow-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="整合决策流">
+      <svg class="static-graph-svg sankey-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="整合决策桑基图">
         <rect class="static-bg" width="${width}" height="${height}"></rect>
-        <text class="static-title" x="48" y="52">整合决策流</text>
+        <text class="static-title" x="48" y="52">整合桑基图</text>
         <text class="static-subtitle" x="48" y="78">点击任意决策进入右侧审核；拖动主图谱节点会新增一条待复核决策。</text>
         <text class="decision-flow-head" x="118" y="106">候选节点</text>
         <text class="decision-flow-head" x="555" y="106">动作</text>

@@ -38,3 +38,18 @@ def test_frontend_exposes_excel_support_status():
     app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
     assert "PDF/TXT/MD/DOCX/CSV/XLSX/XLS" in app
     assert "表格会转为带工作表出处的 chunk" in app
+
+
+def test_frontend_uses_official_graph_view_modes():
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+
+    for marker in ["力导向图", "树状图", "矩阵热力图", "桑基图"]:
+        assert marker in app
+        assert marker in html
+
+    for mode in ['data-graph-view="force"', 'data-graph-view="tree"', 'data-graph-view="matrix"', 'data-graph-view="sankey"']:
+        assert mode in html
+
+    assert "层级图" not in html
+    assert "决策流" not in html
