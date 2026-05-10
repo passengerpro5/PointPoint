@@ -1,0 +1,30 @@
+project:
+  name: "浙大极速黑客松"
+  stage: "P0 Production API Service"
+  created: "2026-05-09"
+  last_updated: "2026-05-10"
+current:
+  goal: "Build for the official AI full-stack hackathon prompt: a multi-textbook discipline knowledge integration agent."
+  focus: "PointPoint is now a generic textbook-to-knowledge-graph product with a production-shaped FastAPI backend: upload API, background graph-generation tasks, SQLite persistence, per-user project scoping, public read-only demo, API-backed RAG, and persisted teacher feedback. The first local case remains 局部解剖学 + 病理学."
+  next_action: "Human-authenticate GitHub and the chosen deploy platform, push only allowed files, deploy the Docker/FastAPI service through Render/Railway/Fly, attach persistent storage for /app/runtime if uploads must survive restarts, and smoke-test the public URL."
+memory:
+  source_of_truth:
+    - AGENTS.md
+    - PLANS.md
+    - docs/ops/state.yaml
+    - docs/ops/decision-log.md
+    - docs/ops/risk-register.md
+    - docs/ops/evidence-index.md
+  external_mcp_memory: false
+risks:
+  blocking: []
+  watch:
+    - "Local git repository has been initialized, but there is no commit or remote yet."
+    - "Official prompt is now released; do not follow pre-prompt forecasts except as reusable background."
+    - "Medical AI demos must avoid diagnosis, prescription, real patient data, and unsupported clinical claims."
+    - "V3 probability weights are a structured posterior, not official probabilities; use them for routing, not certainty."
+    - "Do not push provided textbook PDFs, extracted textbook chunks, raw image assets, or generated image inventories to a public GitHub repository unless the organizers explicitly allow redistribution."
+    - "Reference KB is broad public-web research, not a literal guarantee of zero missed private/internal hackathon cases."
+    - "MedReason Atlas should be treated only as a partial component source; the official product shape is broader textbook integration/compression."
+    - "Current production API service has local smoke evidence but is not yet public-GitHub/public-deployed."
+    - "The graph UI currently loads AntV G6 from a CDN; public demos need network/CDN availability or vendored fallback."

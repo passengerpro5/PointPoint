@@ -1,0 +1,190 @@
+{
+  "generated_at": "2026-05-10T00:00:00+00:00",
+  "product": {
+    "name": "PointPoint",
+    "positioning": "可以输入任意教材并自动生成知识图谱的通用产品。",
+    "domainAgnostic": true,
+    "currentTestCaseOnly": false
+  },
+  "inputScope": {
+    "mode": "public_synthetic_demo",
+    "includeBooks": [],
+    "selectedBooks": ["Knowledge Graph Primer", "Teaching Workflow Primer"],
+    "sourceDirectory": "runtime/uploads/"
+  },
+  "testCase": {
+    "name": "公开合成演示",
+    "purpose": "用于公开 GitHub 和公网部署的默认样例，不包含教材原文、PDF 或图片 bytes。",
+    "books": ["Knowledge Graph Primer", "Teaching Workflow Primer"]
+  },
+  "granularity": {
+    "defaultGraphLayer": "integrated",
+    "atomicGraphLayer": "atomic",
+    "knowledgePointRule": "每个可教学句段生成一个 knowledge_point 节点。",
+    "imageRule": "每个可枚举 image object 生成一个 image_figure metadata 节点。",
+    "publicCopyrightBoundary": "公开样例只包含合成文本和图片 metadata，不包含教材原文、PDF 或图片 bytes。"
+  },
+  "compression_method": "synthetic public sample; production projects are generated from uploaded runtime files",
+  "books": [
+    {
+      "id": "book-01",
+      "title": "Knowledge Graph Primer",
+      "rawTitle": "Knowledge Graph Primer",
+      "pages": 1,
+      "chunks": 2,
+      "color": "#2563eb"
+    },
+    {
+      "id": "book-02",
+      "title": "Teaching Workflow Primer",
+      "rawTitle": "Teaching Workflow Primer",
+      "pages": 1,
+      "chunks": 2,
+      "color": "#ea580c"
+    }
+  ],
+  "chunks": [
+    {
+      "id": "sample-chunk-1",
+      "book": "book-01",
+      "bookTitle": "Knowledge Graph Primer",
+      "page": 1,
+      "chapter": "Graph Basics",
+      "excerpt": "A knowledge graph represents concepts as nodes and relationships as edges so that learning material can be searched, reviewed, and reorganized.",
+      "keywords": ["knowledge graph", "nodes", "edges"]
+    },
+    {
+      "id": "sample-chunk-2",
+      "book": "book-02",
+      "bookTitle": "Teaching Workflow Primer",
+      "page": 1,
+      "chapter": "Teacher Review",
+      "excerpt": "A teacher-reviewed workflow keeps automatic merge decisions editable, auditable, and reversible before the graph becomes course material.",
+      "keywords": ["teacher review", "merge", "reversible"]
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "concept-knowledge-graph",
+        "label": "Knowledge Graph",
+        "type": "merged_concept",
+        "conceptType": "generic_topic",
+        "bookIds": ["book-01", "book-02"],
+        "bookTitles": ["Knowledge Graph Primer", "Teaching Workflow Primer"],
+        "pages": [{"bookId": "book-01", "bookTitle": "Knowledge Graph Primer", "page": 1}],
+        "frequency": 2,
+        "importance": 0.86,
+        "excerpt": "A knowledge graph represents concepts as nodes and relationships as edges.",
+        "sourceChunkIds": ["sample-chunk-1"],
+        "status": "merged"
+      },
+      {
+        "id": "concept-teacher-review",
+        "label": "Teacher Review",
+        "type": "kept_concept",
+        "conceptType": "workflow",
+        "bookIds": ["book-02"],
+        "bookTitles": ["Teaching Workflow Primer"],
+        "pages": [{"bookId": "book-02", "bookTitle": "Teaching Workflow Primer", "page": 1}],
+        "frequency": 1,
+        "importance": 0.78,
+        "excerpt": "A teacher-reviewed workflow keeps automatic merge decisions editable.",
+        "sourceChunkIds": ["sample-chunk-2"],
+        "status": "kept"
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge-review-graph",
+        "source": "concept-teacher-review",
+        "target": "concept-knowledge-graph",
+        "type": "governs",
+        "weight": 0.8,
+        "reason": "Teacher review governs graph integration decisions."
+      }
+    ],
+    "layers": {
+      "integrated": {"nodes": 2, "edges": 1},
+      "atomic": {"knowledgePoints": 4, "imageFigures": 1, "edges": 3}
+    }
+  },
+  "atomic": {
+    "stats": {
+      "knowledge_points": 4,
+      "image_figures": 1,
+      "atomic_edges": 3,
+      "image_payload_policy": "metadata_only",
+      "image_inventory_source": "public_synthetic_demo"
+    },
+    "knowledgePoints": [
+      {"id": "kp-1", "label": "A graph has nodes.", "bookTitle": "Knowledge Graph Primer", "page": 1, "sourceChunkId": "sample-chunk-1", "excerpt": "A knowledge graph represents concepts as nodes."},
+      {"id": "kp-2", "label": "A graph has edges.", "bookTitle": "Knowledge Graph Primer", "page": 1, "sourceChunkId": "sample-chunk-1", "excerpt": "Relationships are represented as edges."},
+      {"id": "kp-3", "label": "Merge decisions must be editable.", "bookTitle": "Teaching Workflow Primer", "page": 1, "sourceChunkId": "sample-chunk-2", "excerpt": "Automatic merge decisions stay editable."},
+      {"id": "kp-4", "label": "Feedback is auditable.", "bookTitle": "Teaching Workflow Primer", "page": 1, "sourceChunkId": "sample-chunk-2", "excerpt": "Feedback creates an auditable revision trail."}
+    ],
+    "imageFigures": [
+      {
+        "id": "fig-1",
+        "label": "Knowledge Graph Primer p.1 image 1",
+        "bookTitle": "Knowledge Graph Primer",
+        "page": 1,
+        "imageIndex": 1,
+        "width": 1200,
+        "height": 800,
+        "format": "synthetic",
+        "byteSize": 0,
+        "publicPayload": "metadata_only"
+      }
+    ],
+    "edges": [
+      {"source": "kp-1", "target": "concept-knowledge-graph", "type": "belongs_to_concept"},
+      {"source": "kp-2", "target": "concept-knowledge-graph", "type": "belongs_to_concept"},
+      {"source": "fig-1", "target": "kp-1", "type": "same_page_evidence"}
+    ]
+  },
+  "integration": {
+    "stats": {
+      "original_nodes": 5,
+      "integrated_nodes": 2,
+      "graph_compression_ratio": 0.4,
+      "content_compression_ratio": 0.2,
+      "target_ratio": 0.3
+    },
+    "decisions": [
+      {
+        "id": "decision-sample-merge",
+        "type": "merge",
+        "resultNodeId": "concept-knowledge-graph",
+        "affectedNodeIds": ["kp-1", "kp-2"],
+        "sourceBookIds": ["book-01"],
+        "reason": "两个原子知识点共同描述知识图谱的基本结构，可聚合为一个教学节点。",
+        "confidence": 0.88,
+        "status": "accepted",
+        "feedbackHistory": []
+      },
+      {
+        "id": "decision-sample-keep",
+        "type": "keep",
+        "resultNodeId": "concept-teacher-review",
+        "affectedNodeIds": ["kp-3", "kp-4"],
+        "sourceBookIds": ["book-02"],
+        "reason": "教师审阅是工作流治理能力，应保留为独立节点。",
+        "confidence": 0.82,
+        "status": "accepted",
+        "feedbackHistory": []
+      }
+    ]
+  },
+  "rag": {
+    "suggestedQuestions": ["什么是知识图谱？", "为什么教师反馈需要持久化？"]
+  },
+  "report": {
+    "summary": "公开合成演示展示 PointPoint 的生产 API 和图谱交互链路。",
+    "bullets": [
+      "默认公开样例不包含受版权保护教材内容。",
+      "生产项目通过上传文件和后台任务生成私有 artifact。",
+      "教师反馈通过 API 持久化到 SQLite。"
+    ]
+  }
+}

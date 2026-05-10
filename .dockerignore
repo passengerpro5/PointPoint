@@ -1,0 +1,37 @@
+# Build a production API image without sending local textbooks, extracted
+# copyrighted content, uploads, runtime DBs, generated PDFs, or secrets.
+
+.git
+.venv
+node_modules
+__pycache__
+*.pyc
+.DS_Store
+.env
+.env.*
+
+*.pdf
+textbooks/
+textbook/
+data/textbook_chunks*.jsonl
+data/textbook_manifest*.json
+data/textbook_images*.jsonl
+data/textbook_images_manifest*.json
+data/textbook_image_assets/
+web/data/pointpoint_demo.json
+output/
+docs/ops/evidence/*.png
+docs/ops/evidence/*.jpg
+docs/ops/evidence/*.jpeg
+docs/ops/evidence/*.webp
+runtime/
+uploads/
+tmp/
+temp/
+*.sqlite
+*.sqlite3
+*.db
+*.db-*
+*.duckdb
+*.parquet
+*.feather

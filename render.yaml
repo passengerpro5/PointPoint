@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: pointpoint
+    runtime: docker
+    plan: free
+    pullRequestPreviewsEnabled: true
+    healthCheckPath: /api/health
+    envVars:
+      - key: POINTPOINT_RUNTIME_DIR
+        value: /app/runtime
+      - key: POINTPOINT_DEFAULT_PAYLOAD
+        value: /app/web/data/pointpoint_public_demo.json

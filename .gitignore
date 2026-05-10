@@ -1,0 +1,67 @@
+# Local contest materials and generated PDFs.
+# PDFs are provided as race/test materials or derived outputs; keep them out of
+# public GitHub unless the organizers explicitly allow redistribution.
+*.pdf
+textbooks/*.pdf
+textbook/*.pdf
+
+# Generated textbook text contains large extracted textbook content.
+data/textbook_chunks*.jsonl
+data/textbook_manifest*.json
+data/textbook_images*.jsonl
+data/textbook_images_manifest*.json
+data/textbook_image_assets/
+web/data/pointpoint_demo.json
+!web/data/pointpoint_public_demo.json
+
+# Generated PDFs may still contain or derive from copyrighted textbook material.
+output/
+output/pdf/*.pdf
+
+# Runtime uploads, databases, and generated local state.
+runtime/
+uploads/
+tmp/
+temp/
+*.sqlite
+*.sqlite3
+*.db
+*.db-*
+*.duckdb
+*.parquet
+*.feather
+
+# Local secrets and credentials.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+*.crt
+*.p12
+*.pfx
+*secret*
+*secrets*
+*.local
+*.log
+
+# Local verification screenshots can contain textbook-derived snippets/pages.
+docs/ops/evidence/*.png
+docs/ops/evidence/*.jpg
+docs/ops/evidence/*.jpeg
+docs/ops/evidence/*.webp
+
+# Common local/build artifacts.
+runtime/
+.venv/
+node_modules/
+dist/
+build/
+.next/
+.vite/
+coverage/
+.cache/
+__pycache__/
+*.pyc
+.DS_Store
